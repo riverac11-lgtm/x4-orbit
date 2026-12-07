@@ -39,9 +39,12 @@
 #include "ReadingSessionTracker.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
+#include "activities/SliderPickerActivity.h"
 #include "components/CoverGridLayout.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/BookOrbitLink.h"
+#include "util/BookOrbitStatus.h"
 
 namespace {
 std::string extractFolderPath(const std::string& filePath) {
@@ -730,6 +733,8 @@ FinishedBookActivity::FinishedBookActivity(GfxRenderer& renderer, MappedInputMan
 }
 
 void FinishedBookActivity::onEnter() {
+  orbitSync_ = BookOrbitLink::syncAllowed();
+  ratingLabel_ = tr(STR_NOT_RATED);
   rebuildRows();
   UiListActivity::onEnter();
 }
@@ -738,6 +743,8 @@ void FinishedBookActivity::onEnter() {
 // so this runs once, in onEnter(), before the first render; it allocates only the OPDS label.
 void FinishedBookActivity::rebuildRows() {
   int count = 0;
+  // First, so it is the row under the cursor: Back still goes Home without stars.
+  if (orbitSync_) actions_[count++] = Row::RateIt;
   actions_[count++] = Row::GoHome;
   if (nextBookAvailable_) actions_[count++] = Row::OpenNext;
   if (!catalogNextLabel_.empty()) actions_[count++] = Row::GetNextFromCatalog;
@@ -762,6 +769,10 @@ void FinishedBookActivity::provideRow(void* ctx, const uint16_t index, fui::List
   const auto* self = static_cast<const FinishedBookActivity*>(ctx);
   item.actionValue = static_cast<int16_t>(index);
   switch (self->actions_[index]) {
+    case Row::RateIt:
+      item.label = tr(STR_RATE_IT);
+      item.value = self->ratingLabel_.c_str();
+      break;
     case Row::GoHome:
       item.label = tr(STR_GO_BACK_TO_HOME);
       item.value = tr(STR_HOME);
@@ -800,6 +811,9 @@ void FinishedBookActivity::provideRow(void* ctx, const uint16_t index, fui::List
 void FinishedBookActivity::activateIndex(const int index) {
   if (index < 0 || index >= actionCount_) return;
   switch (actions_[index]) {
+    case Row::RateIt:
+      openRatingPicker();
+      return;
     case Row::GoHome:
       finishWith(BookFinished::FinishedBookAction::GoHome);
       return;
@@ -832,8 +846,35 @@ void FinishedBookActivity::onBackButton() { finishWith(BookFinished::FinishedBoo
 
 void FinishedBookActivity::homeFromList() { onBackButton(); }
 
+// Left/Right pick 1-5 stars, Confirm keeps them, Back leaves the rating as it was.
+void FinishedBookActivity::openRatingPicker() {
+  SliderPickerActivity::Config config{.titleId = StrId::STR_RATE_BOOK,
+                                      .hintId = StrId::STR_RATE_HINT,
+                                      .minValue = 1,
+                                      .maxValue = 5,
+                                      .initialValue = rating_ != 0 ? rating_ : 5,
+                                      .suffix = tr(STR_STARS_OF_FIVE)};
+  auto picker = makeUniqueNoThrow<SliderPickerActivity>(renderer, mappedInput, std::move(config));
+  if (!picker) return;
+  startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      const int stars = std::get<PercentResult>(result.data).percent;
+      if (stars >= 1 && stars <= 5) {
+        RenderLock lock(*this);  // the row's value is read by the render task
+        rating_ = static_cast<uint8_t>(stars);
+        ratingLabel_ = std::to_string(stars) + tr(STR_STARS_OF_FIVE);
+      }
+    }
+    requestUpdate();
+  });
+}
+
 void FinishedBookActivity::finishWith(const BookFinished::FinishedBookAction action) {
   app.clearTapFlash();
+  // Every way out of this screen but a cancel means "done with this book" (the reader's and the
+  // file browser's handlers alike), and the book is still at its path: the move to /COMPLETED comes
+  // after. Queued only; it is sent at the next charge.
+  if (orbitSync_) BookOrbitStatus::queueFinished(currentBookPath_, rating_);
   MenuResult menuResult;
   menuResult.action = static_cast<int>(action);
   ActivityResult result(menuResult);

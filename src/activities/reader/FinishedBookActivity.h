@@ -80,6 +80,7 @@ class FinishedBookActivity final : public UiListActivity {
   // The rows that can appear, in display order. Which ones do depends on the book and the settings;
   // rebuildRows() keeps those that apply in actions_.
   enum class Row : uint8_t {
+    RateIt,  // x4-orbit: stars for BookOrbit, only while syncing is on
     GoHome,
     OpenNext,
     GetNextFromCatalog,
@@ -88,7 +89,7 @@ class FinishedBookActivity final : public UiListActivity {
     ToggleForget,
     ToggleSyncToKOReader
   };
-  static constexpr int kMaxRows = 6;
+  static constexpr int kMaxRows = 7;
 
   int listCount() const override { return actionCount_; }
   const char* headerTitle() const override;
@@ -108,6 +109,7 @@ class FinishedBookActivity final : public UiListActivity {
   void loadNextBookPreview();
   int layoutNextBookPreview(const Rect& content, int top);
   void finishWith(BookFinished::FinishedBookAction action);
+  void openRatingPicker();
   static void provideRow(void* ctx, uint16_t index, freeink::ui::ListItem& item);
 
   std::string currentBookPath_;
@@ -136,4 +138,9 @@ class FinishedBookActivity final : public UiListActivity {
   bool nextBookAvailable_ = false;
   bool nextBookMetadataLoaded_ = false;
   bool koReaderSyncAvailable_ = false;
+  // x4-orbit: the book goes to BookOrbit as finished (BookOrbitStatus), with these stars (1-5, 0 =
+  // none picked). The row's value text, built when the rating changes.
+  bool orbitSync_ = false;
+  uint8_t rating_ = 0;
+  std::string ratingLabel_;
 };

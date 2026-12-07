@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <string>
 
+#include "util/BookOrbitQueue.h"
+
 // Tracks a single reading session and flushes its accumulated time/pages into
 // the ReadingStatsStore when it ends.
 //
@@ -29,8 +31,10 @@ class ReadingSessionTracker {
   static constexpr uint32_t MAX_IDLE_MS = 90 * 1000;
 
   // Start a session for `docId`. If a previous session is still open it is
-  // flushed first under its own docId.
-  void begin(const std::string& docId, const std::string& title, const std::string& author);
+  // flushed first under its own docId. `bookPath` (optional): the book's file, so the session also
+  // goes to BookOrbit when syncing is on (BookOrbitStatus).
+  void begin(const std::string& docId, const std::string& title, const std::string& author,
+             const std::string& bookPath = {});
 
   // Notify of any activity that should accumulate reading time. Typically
   // called from the reader's page-turn path. Safe to call before begin()
@@ -92,6 +96,11 @@ class ReadingSessionTracker {
   // What this sitting read before midnight, recorded already (cutAtMidnight): for the live figures only.
   uint32_t carriedSeconds = 0;
   uint32_t carriedPages = 0;
+  // BookOrbit (x4-orbit): the book's id there, empty when not syncing; the progress the session
+  // started at (-1 until the reader reports it) and the clock at its start.
+  std::string orbitHash;
+  int16_t orbitStartPercent = -1;
+  BookOrbitQueue::Stamp orbitStart;
   // Set while cutAtMidnight() ends the first part: the recent-sessions log takes the sitting once, whole, at its end.
   bool cutting = false;
 };

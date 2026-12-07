@@ -22,6 +22,7 @@
 #include "CrossPointSettings.h"
 #include "OpdsServerStore.h"
 #include "WifiCredentialStore.h"
+#include "util/BookOrbitStatus.h"
 #include "util/OrbitCatalogFiles.h"
 
 extern GfxRenderer renderer;  // main.cpp: never begun on this path (no panel), see ChargeWarm::prepare
@@ -270,6 +271,9 @@ bool runHeadless(HalGPIO& gpio) {
   bool ok = false;
   // The clock first: a file is dated by it (main.cpp's order).
   HalClock::restore();
+  // What the clock says before Wi-Fi can sync it: BookOrbitStatus spreads the reading times it
+  // queued while the clock stood still in sleep over the real days.
+  const BookOrbitQueue::ClockNow orbitClock = BookOrbitStatus::clockAtBoot();
   if (Storage.begin()) {
     SETTINGS.loadFromFile();
     WIFI_STORE.loadFromFile();
@@ -290,6 +294,9 @@ bool runHeadless(HalGPIO& gpio) {
         hooks.keepGoing = &headlessKeepGoing;
         summary = run(OPDS_STORE.getServers().front(), hooks, Work::All);
         ok = summary.problem == ChargeSession::Problem::None && summary.failed == 0;
+        // Finished books, stars and reading time, when this reader syncs with BookOrbit. Its
+        // failures do not touch the summary: what was not sent goes at the next charge.
+        if (headlessKeepGoing(&ctx)) BookOrbitStatus::upload(orbitClock, &headlessKeepGoing, &ctx);
       }
       if (ctx.power || !ctx.usb) ok = false;  // cut short: the next charge tries again
       // Not worth a word (nothing arrived, nothing failed): written as already shown.

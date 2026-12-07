@@ -6,6 +6,7 @@
 
 #include "ReadingSessionLog.h"
 #include "ReadingStats.h"
+#include "util/BookOrbitStatus.h"
 
 ReadingSessionTracker& globalReadingSessionTracker() {
   static ReadingSessionTracker instance;
@@ -22,7 +23,8 @@ void ReadingSessionTracker::flushIdleSinceLastActivity() {
   lastActivityMs = now;
 }
 
-void ReadingSessionTracker::begin(const std::string& docId_, const std::string& title_, const std::string& author_) {
+void ReadingSessionTracker::begin(const std::string& docId_, const std::string& title_, const std::string& author_,
+                                  const std::string& bookPath) {
   if (active) {
     // Don't lose data from a previous session that wasn't explicitly closed.
     end();
@@ -38,6 +40,10 @@ void ReadingSessionTracker::begin(const std::string& docId_, const std::string& 
   lastKnownProgress = 0;
   carriedSeconds = 0;
   carriedPages = 0;
+  // The id is read from the book (cached beside it) only when syncing is on.
+  orbitHash = BookOrbitStatus::hashFor(bookPath);
+  orbitStartPercent = -1;
+  if (!orbitHash.empty()) orbitStart = BookOrbitStatus::stampNow();
   LOG_DBG("RST", "Session begin doc=%s sync=%d", docId.c_str(), HalClock::isSynced() ? 1 : 0);
 }
 
@@ -62,11 +68,15 @@ void ReadingSessionTracker::cutAtMidnight() {
   const uint8_t progress = lastKnownProgress;
   const uint32_t seconds = getLiveSeconds();
   const uint32_t pages = getLivePages();
+  const std::string hash = orbitHash;
   cutting = true;
   end();
   cutting = false;
   begin(book, bookTitle, bookAuthor);
   lastKnownProgress = progress;
+  orbitHash = hash;
+  orbitStartPercent = progress;
+  if (!orbitHash.empty()) orbitStart = BookOrbitStatus::stampNow();
   carriedSeconds = seconds;
   carriedPages = pages;
 }
@@ -74,6 +84,7 @@ void ReadingSessionTracker::cutAtMidnight() {
 void ReadingSessionTracker::updateProgress(uint8_t progress) {
   if (!active) return;
   lastKnownProgress = progress;
+  if (orbitStartPercent < 0) orbitStartPercent = progress;
 }
 
 void ReadingSessionTracker::markFinished() {
@@ -114,6 +125,11 @@ void ReadingSessionTracker::end() {
     }
     // The recent-sessions bars on Reading Stats: the whole sitting, both sides of a midnight cut.
     if (!cutting) ReadingSessionLog::append(docId, carriedSeconds + seconds, carriedPages + pagesTurnedThisSession);
+    // Each part of a sitting cut at midnight is a session of its own day there too.
+    if (!orbitHash.empty()) {
+      const uint8_t startPercent = orbitStartPercent >= 0 ? static_cast<uint8_t>(orbitStartPercent) : lastKnownProgress;
+      BookOrbitStatus::queueSession(orbitHash, startPercent, lastKnownProgress, seconds, orbitStart);
+    }
   }
 
   active = false;
@@ -125,6 +141,7 @@ void ReadingSessionTracker::end() {
   accumulatedMs = 0;
   pagesTurnedThisSession = 0;
   lastKnownProgress = 0;
+  orbitHash.clear();
 }
 
 uint32_t ReadingSessionTracker::getLiveSeconds() const {
