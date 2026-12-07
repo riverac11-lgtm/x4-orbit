@@ -412,8 +412,9 @@ def get_release_tag(pioenv: str, base_version: str) -> str:
     page asks for an upload instead.
     """
     if pioenv == "x4-orbit":
-        # Published by .github/workflows/x4-orbit.yml as a rolling release on the fork.
-        return "x4-orbit-latest"
+        # Published by .github/workflows/x4-orbit.yml as a rolling release on the fork;
+        # x4-orbit-beta.yml sets ORBIT_RELEASE_TAG=x4-orbit-beta for test builds.
+        return os.environ.get("ORBIT_RELEASE_TAG") or "x4-orbit-latest"
     if pioenv.endswith("gh_release_rc"):
         return os.environ.get("CROSSPOINT_RC_VERSION", "")
     if pioenv.endswith("gh_release"):
