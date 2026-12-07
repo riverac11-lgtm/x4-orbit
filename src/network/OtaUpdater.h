@@ -8,6 +8,8 @@
 #define CROSSPOINT_GIT_REPOSITORY "jpirnay/witchhunt-reader"
 #endif
 
+class ReleaseJsonParser;
+
 class OtaUpdater {
   bool updateAvailable = false;
   std::string latestVersion;
@@ -44,6 +46,8 @@ class OtaUpdater {
     WRONG_DEVICE_ERROR,
     // The downloaded image's SHA-256 is not the one the release metadata lists.
     CHECKSUM_ERROR,
+    // Wi-Fi is up but names do not resolve: the network has no internet (x4-orbit only).
+    NO_INTERNET_ERROR,
   };
 
   size_t getOtaSize() const { return otaSize; }
@@ -77,6 +81,10 @@ class OtaUpdater {
 
  private:
   static int forceSetOtaBootPartition();
+  // Reads one release's metadata and keeps its firmware asset (takeRelease). assetName is the exact
+  // asset to accept, or nullptr for x4-orbit's versioned "x4-orbit-v<version>.bin".
+  OtaUpdaterError readRelease(const char* url, const char* assetName);
+  void takeRelease(const ReleaseJsonParser& release);
   InstallProgressFn installProgressCb;
   // Opaque esp_ota handle for the streaming install (void* avoids including
   // esp_ota_ops.h in the header). Set by beginInstallUpdate, consumed by the step.

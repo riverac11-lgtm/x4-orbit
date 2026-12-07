@@ -112,7 +112,10 @@ void ReleaseJsonParser::takeNotes(const char* body, size_t len, bool complete) {
 }
 
 void ReleaseJsonParser::commitAsset() {
-  if (strcmp(currentAssetName, firmwareAssetName) == 0) {
+  const bool match = assetMatcher ? !firmwareFound && assetMatcher(currentAssetName)
+                                  : strcmp(currentAssetName, firmwareAssetName) == 0;
+  if (match) {
+    if (assetMatcher) memcpy(firmwareAssetName, currentAssetName, sizeof(firmwareAssetName));
     memcpy(firmwareUrl, currentAssetUrl, sizeof(firmwareUrl));
     firmwareSize = currentAssetSize;
     memcpy(firmwareSha256, currentAssetSha256, sizeof(firmwareSha256));

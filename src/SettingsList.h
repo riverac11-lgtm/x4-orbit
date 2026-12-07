@@ -617,8 +617,11 @@ inline void buildSettings(const RowSink& emit) {
                          {StrId::STR_VIEW_FILENAMES, StrId::STR_VIEW_DETAILS, StrId::STR_VIEW_COVERS},
                          "fileBrowserView", StrId::STR_CAT_SYSTEM)
            .withSubmenu(StrId::STR_SHOW_FILES));
+#if !CP_ORBIT_PROFILE
+  // x4-orbit has no channel setting: the running build's own version picks it (OtaUpdater).
   emit(SettingInfo::Toggle(StrId::STR_INCLUDE_BETA_UPDATES, &CrossPointSettings::includeBetaUpdates, "includeRcUpdates",
                            StrId::STR_CAT_SYSTEM));
+#endif
   emit(SettingInfo::Toggle(StrId::STR_SKIP_HTTPS_VALIDATION, &CrossPointSettings::skipHttpsValidation,
                            "skipHttpsValidation", StrId::STR_CAT_SYSTEM));
 #if CP_FEATURE_ORBIT_CATALOG

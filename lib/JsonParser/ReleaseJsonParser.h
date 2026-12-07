@@ -19,6 +19,11 @@ class ReleaseJsonParser {
   // Defaults to "firmware.bin" (the X3/X4 asset); other boards set their own
   // "firmware-<board>.bin". Set it before feed().
   void setFirmwareAssetName(const char* name);
+  // Accept the first asset whose name this returns true for, instead of one exact name (x4-orbit's
+  // assets carry their version: "x4-orbit-v3.3.bin"). getFirmwareAssetName() then names the match.
+  using AssetNameMatcher = bool (*)(const char* name);
+  void setFirmwareAssetMatcher(AssetNameMatcher matcher) { assetMatcher = matcher; }
+  const char* getFirmwareAssetName() const { return firmwareAssetName; }
 
   void feed(const char* data, size_t len);
 
@@ -96,6 +101,7 @@ class ReleaseJsonParser {
   bool notesFound;
 
   char firmwareAssetName[32];
+  AssetNameMatcher assetMatcher = nullptr;
   char currentAssetName[32];
   char currentAssetUrl[512];
   bool topLevelArray;

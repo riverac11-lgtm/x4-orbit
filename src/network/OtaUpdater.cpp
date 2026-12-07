@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Logging.h>
+#include <OrbitRelease.h>
 #include <ReleaseJsonParser.h>
 
 #include <algorithm>
@@ -27,13 +28,21 @@
 // clang-format on
 
 namespace {
+#if CP_ORBIT_PROFILE
+// x4-orbit's own releases, by tag: the stable channel and the beta channel. Never the upstream repo.
+#define ORBIT_RELEASE_TAGS_URL "https://api.github.com/repos/riverac11-lgtm/x4-orbit/releases/tags/"
+constexpr char orbitStableUrl[] = ORBIT_RELEASE_TAGS_URL "x4-orbit-latest";
+constexpr char orbitBetaUrl[] = ORBIT_RELEASE_TAGS_URL "x4-orbit-beta";
+#undef ORBIT_RELEASE_TAGS_URL
+#else
 constexpr char latestReleaseUrl[] = "https://api.github.com/repos/" CROSSPOINT_GIT_REPOSITORY "/releases/latest";
 constexpr char releaseListUrl[] = "https://api.github.com/repos/" CROSSPOINT_GIT_REPOSITORY "/releases?per_page=1";
+
+const char* getReleaseApiUrl() { return SETTINGS.includeBetaUpdates ? releaseListUrl : latestReleaseUrl; }
+#endif
 constexpr int otaHttpMaxAttempts = 3;
 constexpr unsigned long otaInitialRetryDelayMs = 1000;
 constexpr size_t releaseMetadataMaxBytes = 128 * 1024;
-
-const char* getReleaseApiUrl() { return SETTINGS.includeBetaUpdates ? releaseListUrl : latestReleaseUrl; }
 
 void delayBeforeRetry(const char* operation, int attempt) {
   const unsigned long delayMs = otaInitialRetryDelayMs << static_cast<unsigned int>(attempt - 1);
@@ -60,17 +69,23 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   totalSize = 0;
   render = false;
 
-  const char* releaseApiUrl = getReleaseApiUrl();
-
   // Keep WiFi out of modem-sleep while doing release metadata HTTPS I/O.
   // This mirrors installUpdate() and reduces intermittent TLS read stalls.
   WifiPowerSaveGuard wifiPowerSaveGuard;
 
-  // Use one streaming parser path for both stable and beta update checks to
-  // avoid holding full GitHub release JSON in memory.
-  // Adapted from crosspoint-reader/crosspoint-reader (MIT),
-  // PR #1810 by znelson and contributors.
-  LOG_DBG("OTA", "Checking for %s update at %s", SETTINGS.includeBetaUpdates ? "beta" : "stable", releaseApiUrl);
+#if CP_ORBIT_PROFILE
+  // No channel setting: a beta build also looks at the beta release and takes the newer of the two,
+  // so a beta only reaches a reader that someone put a beta on by hand.
+  const bool runningBeta = orbit_release::isBeta(CROSSPOINT_VERSION);
+  OtaUpdaterError result = readRelease(orbitStableUrl, nullptr);
+  if (runningBeta) {
+    const OtaUpdaterError betaResult = readRelease(orbitBetaUrl, nullptr);
+    if (result != OK) result = betaResult;
+  }
+  // One release found is enough: the beta tag may not exist while no beta is out.
+  if (updateAvailable) return OK;
+  return result == OK ? NO_UPDATE : result;
+#else
   // Each board updates from its own release asset: plain firmware.bin for the
   // combined C3 X3/X4 binary (the name pre-existing releases already use), and
   // firmware-<board>.bin for every other board. The board name comes from the
@@ -81,10 +96,25 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     snprintf(assetName, sizeof(assetName), "firmware-%.*s.bin", static_cast<int>(board_tag::boardNameLen()),
              board_tag::boardName());
   }
+  LOG_DBG("OTA", "Checking for %s update", SETTINGS.includeBetaUpdates ? "beta" : "stable");
+  return readRelease(getReleaseApiUrl(), assetName);
+#endif
+}
+
+OtaUpdater::OtaUpdaterError OtaUpdater::readRelease(const char* releaseApiUrl, const char* assetName) {
+  // Use one streaming parser path for both stable and beta update checks to
+  // avoid holding full GitHub release JSON in memory.
+  // Adapted from crosspoint-reader/crosspoint-reader (MIT),
+  // PR #1810 by znelson and contributors.
+  LOG_DBG("OTA", "Reading release metadata at %s", releaseApiUrl);
 
   for (int attempt = 1; attempt <= otaHttpMaxAttempts; ++attempt) {
     ReleaseJsonParser releaseParser;
-    releaseParser.setFirmwareAssetName(assetName);
+    if (assetName != nullptr) {
+      releaseParser.setFirmwareAssetName(assetName);
+    } else {
+      releaseParser.setFirmwareAssetMatcher(orbit_release::isFirmwareAssetName);
+    }
     size_t bytesSeen = 0;
     // Fail closed like the firmware download itself: this response names the URL
     // installUpdate() then fetches, so an unverified answer chooses the binary.
@@ -132,28 +162,44 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     }
 
     if (!releaseParser.foundFirmware()) {
-      LOG_ERR("OTA", "No %s asset found in latest release", assetName);
+      LOG_ERR("OTA", "No firmware asset found in release %s", releaseParser.getTagName());
       return NO_UPDATE;
     }
 
-    latestVersion = releaseParser.getTagName();
-    releaseName = releaseParser.getReleaseName();
-    releaseNotes = releaseParser.getReleaseNotes();
-    otaUrl = releaseParser.getFirmwareUrl();
-    otaSize = releaseParser.getFirmwareSize();
-    totalSize = otaSize;
-    otaHasSha256 = releaseParser.hasFirmwareSha256();
-    memcpy(otaSha256, releaseParser.getFirmwareSha256(), sizeof(otaSha256));
-    updateAvailable = true;
-
-    LOG_DBG("OTA", "Found %s update: %s", SETTINGS.includeBetaUpdates ? "beta" : "stable", latestVersion.c_str());
+    takeRelease(releaseParser);
     return OK;
   }
 
   return HTTP_ERROR;
 }
 
+void OtaUpdater::takeRelease(const ReleaseJsonParser& release) {
+#if CP_ORBIT_PROFILE
+  // The version comes from the asset's name, not the tag, which names a channel. Of two releases
+  // the newer one is kept.
+  char version[32];
+  if (!orbit_release::versionFromAssetName(release.getFirmwareAssetName(), version, sizeof(version))) return;
+  if (updateAvailable && !orbit_release::isNewer(version, latestVersion.c_str())) return;
+  latestVersion = version;
+#else
+  latestVersion = release.getTagName();
+#endif
+  releaseName = release.getReleaseName();
+  releaseNotes = release.getReleaseNotes();
+  otaUrl = release.getFirmwareUrl();
+  otaSize = release.getFirmwareSize();
+  totalSize = otaSize;
+  otaHasSha256 = release.hasFirmwareSha256();
+  memcpy(otaSha256, release.getFirmwareSha256(), sizeof(otaSha256));
+  updateAvailable = true;
+  LOG_DBG("OTA", "Found release %s: version %s", release.getTagName(), latestVersion.c_str());
+}
+
 bool OtaUpdater::isUpdateNewer() const {
+#if CP_ORBIT_PROFILE
+  // A running version that does not parse (a hand-made build) is never offered an update.
+  return updateAvailable && orbit_release::isNewer(latestVersion.c_str(), CROSSPOINT_VERSION);
+#else
   if (!updateAvailable || latestVersion.empty() || latestVersion == CROSSPOINT_VERSION) {
     return false;
   }
@@ -221,6 +267,7 @@ bool OtaUpdater::isUpdateNewer() const {
   }
 
   return false;
+#endif
 }
 
 const std::string& OtaUpdater::getLatestVersion() const { return latestVersion; }
