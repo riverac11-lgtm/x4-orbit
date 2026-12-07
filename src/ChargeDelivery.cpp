@@ -22,6 +22,8 @@
 #include "CrossPointSettings.h"
 #include "OpdsServerStore.h"
 #include "WifiCredentialStore.h"
+#include "util/BookOrbitLink.h"
+#include "util/BookOrbitSync.h"
 #include "util/OrbitCatalogFiles.h"
 
 extern GfxRenderer renderer;  // main.cpp: never begun on this path (no panel), see ChargeWarm::prepare
@@ -199,6 +201,9 @@ ChargeSession::Summary run(const OpdsServer& server, const OrbitCatalogSync::Hoo
   // boot (fast path ~20 ms, at most ~5 s once per WiFi session; WifiSelectionActivity usually got
   // there first for an on-screen run, making this a no-op).
   HalClock::refreshWhileOnline(SETTINGS.ntpServer);
+  // Whether this reader's login may sync with BookOrbit (once per Wi-Fi session; no reply keeps
+  // the last answer). Before the catalog, whose session holds the TLS memory.
+  BookOrbitLink::refresh();
   ChargeSession::Summary summary;
   summary.when = static_cast<uint32_t>(HalClock::now());
   OrbitCatalogSync sync(server, hooks);
@@ -276,6 +281,9 @@ bool runHeadless(HalGPIO& gpio) {
     OPDS_STORE.loadFromFile();
     if (SETTINGS.chargeDownload && OPDS_STORE.hasServers()) {
       ChargeSession::Summary summary;
+      // Where the recently read books are, mapped while the radio is still off (BookOrbitSync.h).
+      BookOrbitSync::PendingList positions;
+      BookOrbitSync::preparePositions(positions, &headlessKeepGoing, &ctx);
       if (!connectSaved(ctx)) {
         // Only worth a word when books were waiting for it (a charge away from home is not news).
         if (auto buf = std::unique_ptr<char[]>(new (std::nothrow) char[OrbitCatalog::kMaxLine])) {
@@ -290,6 +298,8 @@ bool runHeadless(HalGPIO& gpio) {
         hooks.keepGoing = &headlessKeepGoing;
         summary = run(OPDS_STORE.getServers().front(), hooks, Work::All);
         ok = summary.problem == ChargeSession::Problem::None && summary.failed == 0;
+        // Not part of `ok`: a position that did not go up is simply sent at the next charge.
+        BookOrbitSync::sendPositions(positions, &headlessKeepGoing, &ctx);
       }
       if (ctx.power || !ctx.usb) ok = false;  // cut short: the next charge tries again
       // Not worth a word (nothing arrived, nothing failed): written as already shown.

@@ -181,6 +181,9 @@ class KOReaderSyncActivity final : public Activity {
   // further along. When false, any hit wins because we had nothing.
   bool probeAlternateDocumentId(bool havePrimaryRecord);
   bool smartSyncEnabled() const;
+  // Started by the reader itself, not asked for (x4-orbit's push on closing a book): no Wi-Fi
+  // list and no failure screen.
+  bool quietSync() const;
   // Which side is further, by spine, then the paragraph LUT, then percentage (ProgressComparison).
   ProgressComparison compareLocalToRemote() const;
   // The reader's position as ProgressComparison wants it.

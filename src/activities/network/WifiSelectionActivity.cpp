@@ -311,6 +311,7 @@ void WifiSelectionActivity::buildAutoCycleCandidates() {
 void WifiSelectionActivity::tryNextAutoCycleCandidate() {
   if (autoCycleCandidateIndex >= autoCycleCandidates.size()) {
     // All candidates exhausted — fall through to manual selection
+    if (giveUpIfQuiet()) return;
     LOG_DBG("WIFI", "Auto-cycle exhausted, falling through to network list");
     state = WifiSelectionState::NETWORK_LIST;
     selectedNetworkIndex = 0;
@@ -370,8 +371,16 @@ bool WifiSelectionActivity::isAutoConnectInProgress() const {
   return false;
 }
 
+bool WifiSelectionActivity::giveUpIfQuiet() {
+  if (!quiet) return false;
+  LOG_DBG("WIFI", "No saved network connected; giving up quietly");
+  onComplete(false);
+  return true;
+}
+
 void WifiSelectionActivity::showNetworkListFromAutoConnect() {
   LOG_DBG("WIFI", "User stopped auto-connect, showing network list");
+  quiet = false;  // the user asked for the list
   autoConnecting = false;
   autoCycleAfterScan = false;
   autoCycleCandidates.clear();
@@ -399,6 +408,7 @@ void WifiSelectionActivity::processWifiScanResults() {
   }
 
   if (scanResult == WIFI_SCAN_FAILED) {
+    if (giveUpIfQuiet()) return;
     networks.clear();
     realNetworkCount = 0;
     appendHiddenNetworkEntry();
@@ -480,6 +490,7 @@ void WifiSelectionActivity::processWifiScanResults() {
     tryNextAutoCycleCandidate();
     return;
   }
+  if (giveUpIfQuiet()) return;
 
   state = WifiSelectionState::NETWORK_LIST;
   selectedNetworkIndex = 0;

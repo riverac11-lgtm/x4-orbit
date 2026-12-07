@@ -11,6 +11,7 @@
 #include "CrossPointState.h"
 #include "EpubReaderActivity.h"
 #include "KOReaderCredentialStore.h"
+#include "util/BookOrbitSync.h"
 
 #ifndef DEBUG_MEMORY_CONSUMPTION
 #define DEBUG_MEMORY_CONSUMPTION 0
@@ -150,7 +151,8 @@ bool EpubReaderActivity::tryAutoPushOnClose() {
   // shouldn't burn a network round-trip. Counter is per-activity-instance. The threshold is a
   // user setting because what counts as "a real session" differs between someone reading a
   // couple of pages at a time and someone reading in long sittings.
-  if (!SETTINGS.koSyncOnBookClose) {
+  // x4-orbit has no sync settings: closing a book always sends its position while syncing is on.
+  if (!SETTINGS.koSyncOnBookClose && !BookOrbitSync::followsAccount()) {
     return false;
   }
   if (!KOREADER_STORE.hasCredentials()) {

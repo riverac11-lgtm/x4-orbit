@@ -75,6 +75,12 @@ class WifiSelectionActivity final : public Activity {
   // Whether to attempt auto-connect on entry
   const bool allowAutoConnect;
 
+  // Only the saved networks, and nothing to answer: when none connects, finish as cancelled
+  // instead of showing the list (a sync the reader started by itself). Confirm during the
+  // attempt still opens the list, and then it is an ordinary selection.
+  bool quiet;
+  bool giveUpIfQuiet();
+
   // Whether we are attempting to auto-connect
   bool autoConnecting = false;
   // Whether this attempt has run WifiApChoice::improve(): once per attempt, so a reader that ends
@@ -158,8 +164,11 @@ class WifiSelectionActivity final : public Activity {
   void onComplete(bool connected);
 
  public:
-  explicit WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool autoConnect = true)
-      : Activity("WifiSelection", renderer, mappedInput), allowAutoConnect(autoConnect) {}
+  explicit WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool autoConnect = true,
+                                 bool quietIfNoSavedNetwork = false)
+      : Activity("WifiSelection", renderer, mappedInput),
+        allowAutoConnect(autoConnect),
+        quiet(autoConnect && quietIfNoSavedNetwork) {}
   void onEnter() override;
   bool usesWifi() const override { return true; }
   void onExit() override;
