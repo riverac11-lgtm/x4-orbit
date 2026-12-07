@@ -8,20 +8,21 @@ checkout: ~/witchhunt, branch `orbit-next`. DO NOT edit ~/witchhunt directly and
 ## Your own worktree
     git -C ~/witchhunt worktree add ~/wt-<name> -b <branch> orbit-next
     cd ~/wt-<name> && git submodule update --init --recursive      # freeink-sdk, from GitHub
-    cp ~/witchhunt/platformio.local.ini .                           # local check env (never commit)
-    mkdir -p .pio/libdeps && cp -r ~/witchhunt/.pio/libdeps/check_orbit .pio/libdeps/   # pre-seeded libs
-The PlatformIO registry is blocked in this sandbox; the copied libdeps (incl. a seeded SdFat) avoid it.
+    mkdir -p .pio/libdeps/x4-orbit && cp -r /home/claude/scratch/deps/sdfat .pio/libdeps/x4-orbit/SdFat   # pre-seeded SdFat
+The PlatformIO registry is blocked in this sandbox; the seeded SdFat (and a hand-installed tool-scons in
+~/.platformio) avoid it. ~ is /root; ~/witchhunt is a symlink to /home/claude/witchhunt.
 Never change lib_deps in platformio.ini.
 
 ## Build check (required before you finish)
 The machine has only 2 cores and other agents build too. ALWAYS build through the shared lock, never
 call `pio run` directly:
-    /tmp/claude-0/-home-claude/84f0ce67-e2ce-5e33-9619-ff1995e8944f/scratchpad/pbuild.sh ~/wt-<name> ~/wt-<name>/build.log
+    /home/claude/scratch/pbuild.sh ~/wt-<name> ~/wt-<name>/build.log      # builds env x4-orbit
     grep -E " error|RAM:|Flash:|SUCCESS|FAILED" ~/wt-<name>/build.log
 Run it with run_in_background and wait for the completion notification (it may queue behind another
 build). Use `cmake --build ... -j1` for host tests for the same reason.
 First build takes ~10 min (run it in the background / with a long timeout, do not poll with sleep).
-Flash: baseline is 98.7% (6467457 of 6553600 bytes) on orbit-next (v3.1). Hard cap for the WHOLE release 6475264 (98.8%). Report before/after. The
+Flash: baseline is 94.2% (6171505 of 6553600 bytes) on orbit-next (v3.2 + hyphenation trim). Keep the whole
+v3.3 release at or below 96.5% (6324224). Report before/after. The
 whole release must stay at or below 98.8%, so keep your change small (budgets are in your brief).
 Keep new code small: no new libraries, no large tables, avoid std::function/iostream/heavy templates.
 
@@ -29,7 +30,7 @@ Keep new code small: no new libraries, no large tables, avoid std::function/iost
 Tests live in test/<suite>/ (CMake + GoogleTest). A full configure+build is slow (>10 min); configure
 once and build only the targets you touch:
     cmake -S test -B build/test -DCMAKE_BUILD_TYPE=Release \
-      -DFETCHCONTENT_SOURCE_DIR_SDFAT=/tmp/claude-0/-home-claude/84f0ce67-e2ce-5e33-9619-ff1995e8944f/scratchpad/deps/sdfat
+      -DFETCHCONTENT_SOURCE_DIR_SDFAT=/home/claude/scratch/deps/sdfat
     cmake --build build/test --target <TargetName> -j8 && ctest --test-dir build/test -R <regex>
 Add unit tests for any pure logic you add (follow a neighbouring suite's CMakeLists.txt).
 
