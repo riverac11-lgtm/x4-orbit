@@ -245,7 +245,10 @@ void CatalogSyncActivity::render(RenderLock&&) {
         y += 32;
       };
       if (stopRequested) bold(tr(STR_CATALOG_STOPPED));
-      if (mode == Mode::Build || mode == Mode::Update) {
+      if (mode == Mode::Update && result.newInCatalog == 0 && !stopRequested &&
+          result.problem == ChargeSession::Problem::None) {
+        bold(tr(STR_CATALOG_UP_TO_DATE));
+      } else if (mode == Mode::Build || mode == Mode::Update) {
         snprintf(buf, sizeof(buf), tr(STR_CATALOG_NEW), result.newInCatalog);
         bold(buf);
       }

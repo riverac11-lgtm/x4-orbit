@@ -39,6 +39,7 @@ class OrbitCatalogSync {
 
   // The saved catalog brought up to date: built from "All Books" when there is none (or it is
   // unreadable, or `full`), otherwise the new books from "Recent Books" added. `added` = new books.
+  // On BookOrbit, with a login that syncs, an unchanged library version skips the walk.
   Result updateCatalog(bool full, int& added);
   // Books of the "Send to X4" collection that are neither on the device nor waiting join the
   // waiting list. Ok with added = 0 when the server has no such collection.
@@ -70,6 +71,13 @@ class OrbitCatalogSync {
   using BookFn = bool (*)(void* ctx, const OpdsEntry& entry, const std::string& pageUrl);
   Result walkBooks(const std::string& url, BookFn onBook, void* ctx);
   Result buildFull(int& added);
+  // The catalog built (`existing` null) or brought up to date from "Recent Books".
+  Result walkCatalog(const OrbitCatalog::Header* existing, int& added);
+  // BookOrbit's library version for this login (BookOrbitManifest.h), or empty when the server
+  // is not BookOrbit, the login does not sync, or the request fails: then the feed is walked.
+  std::string libraryVersion();
+  // The library has not changed: the catalog stamped as updated with no new books.
+  Result markUnchanged(const OrbitCatalog::Header& header, int& added);
   // walkBooks()' callback for the catalog walks (the context is the .cpp's WriteCtx).
   static bool writeBook(void* ctx, const OpdsEntry& entry, const std::string& pageUrl);
   Result fetchOne(const std::string& id, char* lineBuf, ChargeSession::Summary& summary, bool& arrived);

@@ -99,6 +99,19 @@ class HttpDownloader {
                                 const std::string& username = "", const std::string& password = "",
                                 TlsPolicy tls = TlsPolicy::VerifiedThenUnverified);
 
+  // A request header, for a server that takes its login in headers of its own instead of a
+  // username and password (BookOrbit's e-reader API: x-auth-user / x-auth-key).
+  struct Header {
+    const char* name;
+    std::string value;
+  };
+  /**
+   * Session fetch that sends `headers` instead of a username and password. They count as
+   * credentials: never sent over an unverified fallback, and only to the URL's own origin.
+   */
+  static DownloadError fetchUrl(Session& session, const std::string& url, const DataCallback& onData,
+                                const Header* headers, size_t headerCount, TlsPolicy tls);
+
   /**
    * Streaming fetch variant with explicit abort semantics.
    *

@@ -39,6 +39,7 @@ bool openWithHeader(const std::string& path, const char* kind, HalFile& file, Li
 
 std::string catalogPath(const std::string& serverUrl) { return serverFile(serverUrl, "_cat.txt"); }
 std::string waitingPath(const std::string& serverUrl) { return serverFile(serverUrl, "_wait.txt"); }
+std::string versionPath(const std::string& serverUrl) { return serverFile(serverUrl, "_ver.txt"); }
 
 bool LineReader::fill() {
   chunkStart += static_cast<uint32_t>(len);

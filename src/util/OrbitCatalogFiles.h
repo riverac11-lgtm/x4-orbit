@@ -19,6 +19,9 @@ namespace OrbitCatalogFiles {
 
 std::string catalogPath(const std::string& serverUrl);
 std::string waitingPath(const std::string& serverUrl);
+// opds_<hash>_ver.txt: the BookOrbit library version the catalog was last updated against
+// (BookOrbitManifest::stamp), one line. Only a hint: a missing or stale one costs a normal update.
+std::string versionPath(const std::string& serverUrl);
 // The last charge-time delivery's outcome (ChargeSession::Summary), one file for the reader.
 constexpr char kSummaryPath[] = "/.crosspoint/orbit_delivery.txt";
 constexpr size_t kMaxWaiting = 100;

@@ -4,6 +4,7 @@
 #include <HalClock.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <OpdsStream.h>
 #include <WiFi.h>
 #include <Xtc.h>
@@ -12,6 +13,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "util/BookOrbitLink.h"
+#include "util/BookOrbitManifest.h"
 #include "util/OpdsOnDevice.h"
 #include "util/OrbitCatalogFiles.h"
 #include "util/UrlUtils.h"
@@ -25,6 +28,8 @@ constexpr int kMaxPages = 400;
 // The header is written first as a placeholder of this exact size and rewritten in place at the
 // end, when the count is known, so the books can stream straight to the file.
 constexpr size_t kHeaderBytes = 64;
+// A one-book manifest page is about 1 KB; anything far past that is not one.
+constexpr size_t kMaxManifestBytes = 16 * 1024;
 
 bool writeAll(HalFile& file, const std::string& text) { return file.write(text.data(), text.size()) == text.size(); }
 
@@ -249,12 +254,92 @@ Result OrbitCatalogSync::buildFull(int& added) {
   return Result::Ok;
 }
 
+std::string OrbitCatalogSync::libraryVersion() {
+  // Only with a login that works on the e-reader API, and only for the server that login is for.
+  if (!BookOrbitLink::syncAllowed()) return {};
+  BookOrbitLink::Account account;
+  if (!BookOrbitLink::account(account) || account.username != server.username ||
+      server.url.rfind(account.origin + "/api/v1/opds", 0) != 0) {
+    return {};
+  }
+  auto reader = makeUniqueNoThrow<BookOrbitManifest::VersionReader>();
+  if (!reader) return {};
+  const HttpDownloader::Header headers[] = {{"x-auth-user", account.username},
+                                            {"x-auth-key", BookOrbitLink::authKey(account)}};
+  // One book per page keeps the answer near 1 KB; the version comes with every page.
+  const std::string url = BookOrbitLink::apiBase(account) + "/plugin/catalog/manifest?size=1";
+  size_t received = 0;
+  const auto error = HttpDownloader::fetchUrl(
+      session(), url,
+      [&](const uint8_t* data, const size_t len) {
+        received += len;
+        if (received > kMaxManifestBytes) return false;  // not a manifest page: stop reading it
+        reader->feed(reinterpret_cast<const char*>(data), len);
+        return true;
+      },
+      headers, sizeof(headers) / sizeof(headers[0]), HttpDownloader::TlsPolicy::Verified);
+  if (error != HttpDownloader::OK) {
+    LOG_ERR("OCAT", "Library version check failed (%d): walking the feed", static_cast<int>(error));
+    net.reset();  // a broken-off connection is not reused
+    return {};
+  }
+  return reader->version();
+}
+
 Result OrbitCatalogSync::updateCatalog(const bool full, int& added) {
   added = 0;
   if (!lineBuf) return Result::Card;
-  const std::string path = OrbitCatalogFiles::catalogPath(server.url);
   OrbitCatalog::Header header;
-  if (full || !OrbitCatalogFiles::readHeader(path, OrbitCatalog::kCatalogKind, header)) return buildFull(added);
+  const bool haveCatalog = !full && OrbitCatalogFiles::readHeader(OrbitCatalogFiles::catalogPath(server.url),
+                                                                  OrbitCatalog::kCatalogKind, header);
+  // Asked before the walk, so a book added while it runs still counts as a change next time.
+  const std::string version = libraryVersion();
+  const std::string versionPath = OrbitCatalogFiles::versionPath(server.url);
+  if (haveCatalog && !version.empty()) {
+    std::string saved;
+    if (Storage.exists(versionPath.c_str()) && Storage.readFileToString("OCAT", versionPath, 256, saved) &&
+        BookOrbitManifest::upToDate(saved, server.username, version)) {
+      LOG_INF("OCAT", "Library unchanged since the last update");
+      return markUnchanged(header, added);
+    }
+  }
+  const Result result = walkCatalog(haveCatalog ? &header : nullptr, added);
+  if (result == Result::Ok && !version.empty()) {
+    const std::string text = BookOrbitManifest::stamp(server.username, version);
+    HalFile file;
+    // Not fatal: without the stamp the next update simply walks the feed.
+    if (Storage.openFileForWrite("OCAT", versionPath, file)) {
+      if (!writeAll(file, text)) LOG_ERR("OCAT", "Library version not saved");
+      file.close();
+    }
+  } else if (result == Result::Ok && Storage.exists(versionPath.c_str())) {
+    Storage.remove(versionPath.c_str());  // the catalog moved on without a version to match
+  }
+  return result;
+}
+
+// The catalog left as a walk that found nothing leaves it: a new update with no books, stamped
+// now (so "New since last update" empties). Only the header changes, and it is a fixed
+// kHeaderBytes line, so it is rewritten in place instead of copying the whole catalog.
+Result OrbitCatalogSync::markUnchanged(const OrbitCatalog::Header& header, int& added) {
+  const std::string path = OrbitCatalogFiles::catalogPath(server.url);
+  HalFile file;
+  if (!Storage.openFileForUpdate("OCAT", path, file)) return Result::Card;
+  char first[kHeaderBytes];
+  if (file.read(first, kHeaderBytes) != static_cast<int>(kHeaderBytes) || first[kHeaderBytes - 1] != '\n') {
+    file.close();  // not a header this code wrote: the walk rewrites the file instead
+    return walkCatalog(&header, added);
+  }
+  const OrbitCatalog::Header next{header.count, static_cast<uint16_t>(header.gen + 1), header.fullTime, nowEpoch()};
+  bool ok = file.seekSet(0) && writeHeader(file, next);
+  ok = file.close() && ok;
+  return ok ? Result::Ok : Result::Card;
+}
+
+Result OrbitCatalogSync::walkCatalog(const OrbitCatalog::Header* existing, int& added) {
+  if (!existing) return buildFull(added);
+  const OrbitCatalog::Header& header = *existing;
+  const std::string path = OrbitCatalogFiles::catalogPath(server.url);
 
   Result result = loadRoot();
   if (result != Result::Ok) return result;
