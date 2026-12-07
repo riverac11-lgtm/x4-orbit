@@ -1,16 +1,60 @@
-# x4-orbit v3.2
+# x4-orbit v3.3-beta.1
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-The file is called `x4-orbit-v3.2.bin`, and the version shows as **3.2** on the boot screen and in Settings.
+**Test build.** The file is called `x4-orbit-v3.3-beta.1.bin`, and the version shows as **3.3-beta.1** on the boot screen and in Settings.
 
 ---
 
-## New in v3.2
+## New in v3.3-beta.1 (test build)
 
-### 1. Reading Stats, reworked: no more calendar
+### 1. Check for updates, only when you ask
+**Settings > System > System Update > Check for updates.** The reader looks at this project's releases on
+GitHub and says either "You're up to date" or "Version X is available" with a few lines about it, then asks
+**Download and install?** Nothing downloads or installs until you press **Install**. The file is checked
+against GitHub's checksum; a damaged download changes nothing. A reader running a **beta** version also
+looks at the beta release; a normal reader never sees beta builds.
+
+### 2. BookOrbit account screen
+**Settings, first row: BookOrbit account.** Shows the library address, the username and whether the reader
+can reach the library.
+- **Test connection**: "Connected", "Wrong username or password", "No internet" or "Can't reach the library".
+- **Change login**: username, then password, one screen each. Back at any point changes nothing.
+- **Set up from your phone**: the reader shows a web address (and a QR code); open it on a phone on the
+  same Wi-Fi and fill in address, username and password there.
+- **Change library address**: at the bottom, for when the library moves.
+- The detailed server list is still under Settings > System > OPDS Servers.
+
+### 3. Syncing with BookOrbit (only for a reader with its own BookOrbit user)
+Syncing switches itself on only when the reader's login also works as that BookOrbit user's e-reader
+("KOReader") login. Otherwise the reader stays **download only**, exactly as before, and writes nothing to
+BookOrbit. The account screen shows "Syncing: On" or "Off (download only)" after the first check.
+When syncing is on:
+- **Your place goes up to BookOrbit** when you close a book with Back (quietly; skipped away from Wi-Fi), and
+  during each charge for your 3 most recent books.
+- **Getting your place from another device:** in the book, Confirm > Sync tab > "Pull progress from other
+  devices" (or hold Confirm while reading). This is not automatic, because each pull means a Wi-Fi connection
+  and a restart on the X4.
+- **Finished books are marked Read** in BookOrbit at the next charge. The Book finished screen has a new
+  first row, **Rate it**, for 1-5 stars (Left/Right, Confirm saves, Back skips).
+- **Reading time** goes to BookOrbit's stats at the next charge. Times are estimated when the clock was off
+  while asleep; minutes are right, the exact time of day may not be.
+
+### 4. Faster "Update catalog" for syncing readers
+When nothing was added to BookOrbit, "Update catalog" now asks one small question and says **Already up to
+date** instead of walking the whole book list.
+
+### 5. Hyphenation languages
+To make room, hyphenation now covers English, French, Spanish, Italian and Portuguese. Books in German,
+Russian, Ukrainian, Swedish or Polish read normally but wrap whole words at line ends.
+
+---
+
+## From v3.2
+
+#### 1. Reading Stats, reworked: no more calendar
 The X4's clock stops while it sleeps (with **Use Clock** off), so anything based on days was often wrong. The
 new screen doesn't use the date at all. Open it from the stats tile on Home (Confirm). Top to bottom:
 - **Your book:** a ring with how far you are (e.g. 41%), **"About 3 h 7 min left"** and **"~6 sessions at your
@@ -32,7 +76,7 @@ new screen doesn't use the date at all. Open it from the stats tile on Home (Con
 **Removed:** the month calendar, the daily streak, "today", the **Daily Reading Goal** setting, and Orbit-B's
 "Read N min today" line.
 
-### 2. The clock fixes itself whenever the reader is online
+#### 2. The clock fixes itself whenever the reader is online
 With Use Clock off, the date falls behind while the reader sleeps. Now, every time it connects to Wi-Fi (a
 charging run, Online Library, Get now, File Transfer, Sync Time...), it fetches the correct time if its clock
 might be off. If that lookup fails, it takes the time from your BookOrbit server's reply instead. No extra
@@ -233,7 +277,22 @@ already on the reader, the existing **Open the next book** row shows instead.)
 
 ---
 
-## Test checklist (v3.2)
+## Test checklist (v3.3-beta.1)
+
+| Try this | You should see |
+| --- | --- |
+| Settings | "BookOrbit account" as the first row |
+| BookOrbit account > Test connection | "Connected" (or a plain-words error) |
+| Change login, press Back halfway | Nothing changed |
+| Set up from your phone | An address/QR; the phone form saves and the reader says "Login saved" |
+| System > System Update > Check for updates | "You're up to date (version 3.3-beta.1)" until a newer build is published |
+| After your own BookOrbit e-reader login is set up, charge once, then open BookOrbit account | "Syncing: On" |
+| Close a book, then look at it in BookOrbit | Its position moved |
+| Read a few pages on the web reader, then Confirm > Sync > Pull on the X4 | Jumps to that place |
+| Finish a book, rate it, charge | Marked Read with your stars in BookOrbit |
+| Update catalog twice | Second time: "Already up to date" |
+
+### v3.2 checklist
 
 | Try this | You should see |
 | --- | --- |
