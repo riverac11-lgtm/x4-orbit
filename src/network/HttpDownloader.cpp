@@ -209,7 +209,9 @@ namespace {
 // heap win). Cross-host requests transparently reopen inside SecureHttpClient.
 HttpDownloader::DownloadError runGetSecureOnSession(HttpDownloader::Session& session, const std::string& url,
                                                     const std::string& username, const std::string& password,
-                                                    Sink& sink, HttpDownloader::TlsPolicy tls) {
+                                                    Sink& sink, HttpDownloader::TlsPolicy tls,
+                                                    const HttpDownloader::Header* headers = nullptr,
+                                                    const size_t headerCount = 0) {
   const WifiPowerSaveGuard psGuard;
   auto* impl = session.impl();
   // Evaluated on every call, not just when the session is created: a session opened before the
@@ -222,12 +224,14 @@ HttpDownloader::DownloadError runGetSecureOnSession(HttpDownloader::Session& ses
   }
   // Re-applied per call, like the clock verdict below: a session outlives a
   // single request and must not carry a previous caller's policy.
-  const crosspoint::TlsPlan plan = tlsPlanFor(tls, username, password);
+  const crosspoint::TlsPlan plan =
+      crosspoint::planTls(tls, SETTINGS.skipHttpsValidation, !username.empty() || !password.empty() || headerCount > 0);
   impl->http->setCACert(plan.verify ? CROSSPOINT_ROOTS_PEM : nullptr);
   impl->http->setAllowInsecureFallback(plan.fallbackOnVerifyError);
   impl->http->setUnverifiableHosts(&g_unverifiableHosts);
   impl->http->setAllowCertificateDateErrors(!clockReady);
   impl->http->clearHeaders();
+  for (size_t i = 0; i < headerCount; ++i) impl->http->addHeader(headers[i].name, headers[i].value);
   // Unconditionally, so a file without credentials does not inherit the previous one's
   // (sendRequest() leaves basic auth out unless both are set).
   impl->http->setBasicAuth(username, password);
@@ -269,6 +273,15 @@ HttpDownloader::DownloadError HttpDownloader::fetchUrl(Session& session, const s
   Sink sink;
   sink.write = [&outContent](const uint8_t* data, size_t len) { return outContent.write(data, len) == len; };
   return runGetOnSession(session, url, username, password, sink, tls);
+}
+
+HttpDownloader::DownloadError HttpDownloader::fetchUrl(Session& session, const std::string& url,
+                                                       const DataCallback& onData, const Header* headers,
+                                                       const size_t headerCount, const TlsPolicy tls) {
+  LOG_DBG("HTTP", "Fetching (session, headers): %s", url.c_str());
+  Sink sink;
+  sink.write = [&onData](const uint8_t* data, size_t len) { return onData(data, len); };
+  return runGetSecureOnSession(session, url, "", "", sink, tls, headers, headerCount);
 }
 
 bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username,

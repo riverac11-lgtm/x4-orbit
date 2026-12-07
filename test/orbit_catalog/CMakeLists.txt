@@ -1,5 +1,8 @@
 add_executable(OrbitCatalogTest
   OrbitCatalogTest.cpp
+  BookOrbitManifestTest.cpp
+  ${REPO_ROOT}/src/util/BookOrbitManifest.cpp
+  ${REPO_ROOT}/lib/JsonParser/StreamingJsonParser.cpp
   ${REPO_ROOT}/src/util/OrbitCatalogFormat.cpp
   ${REPO_ROOT}/src/util/ChargeSession.cpp
   ${REPO_ROOT}/src/util/OpdsOnDeviceRules.cpp
@@ -12,6 +15,7 @@ target_include_directories(OrbitCatalogTest PRIVATE
   ${REPO_ROOT}/src/util
   ${REPO_ROOT}/lib/Epub
   ${REPO_ROOT}/lib/Utf8
+  ${REPO_ROOT}/lib/JsonParser
   ${REPO_ROOT}/test/shims
   ${REPO_ROOT}/lib/Logging
 )
