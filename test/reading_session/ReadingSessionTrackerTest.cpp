@@ -13,6 +13,7 @@
 #include "ReadingSessionLog.h"
 #include "ReadingSessionTracker.h"
 #include "ReadingStats.h"
+#include "util/BookOrbitStatus.h"
 
 namespace {
 
@@ -25,6 +26,18 @@ struct Session {
 };
 std::vector<Session> g_sessions;
 std::vector<Session> g_logged;  // what the recent-sessions log was handed
+
+// What went to the BookOrbit queue (BookOrbitStatus), and whether this reader syncs.
+struct Queued {
+  std::string hash;
+  uint8_t startPercent;
+  uint8_t endPercent;
+  uint32_t seconds;
+  uint32_t start;
+};
+std::vector<Queued> g_queued;
+bool g_orbitSync = false;
+const std::string kHash = "0123456789abcdef0123456789abcdef";
 
 time_t g_now = 0;
 bool g_synced = true;
@@ -53,6 +66,18 @@ ReadingStatsStore::WriteResult ReadingStatsStore::recordSession(const std::strin
 void ReadingSessionLog::append(const std::string& docId, const uint32_t seconds, const uint32_t pages) {
   g_logged.push_back({docId, seconds, pages, 0, 0});
 }
+std::string BookOrbitStatus::hashFor(const std::string& bookPath) {
+  return g_orbitSync && !bookPath.empty() ? kHash : std::string();
+}
+BookOrbitQueue::Stamp BookOrbitStatus::stampNow() {
+  BookOrbitQueue::Stamp stamp;
+  stamp.time = static_cast<uint32_t>(g_now);
+  return stamp;
+}
+void BookOrbitStatus::queueSession(const std::string& hash, const uint8_t startPercent, const uint8_t endPercent,
+                                   const uint32_t seconds, const BookOrbitQueue::Stamp& start) {
+  g_queued.push_back({hash, startPercent, endPercent, seconds, start.time});
+}
 ReadingStatsStore::WriteResult ReadingStatsStore::markFinished(const std::string&, const std::string&,
                                                                const std::string&, time_t) {
   return WriteResult::Done;
@@ -65,6 +90,8 @@ class Tracker : public ::testing::Test {
   void SetUp() override {
     g_sessions.clear();
     g_logged.clear();
+    g_queued.clear();
+    g_orbitSync = false;
     host_clock::valueRef() = 1000;
     g_now = kBeforeMidnight;
     g_synced = true;
@@ -182,4 +209,59 @@ TEST_F(Tracker, EverySittingReachesTheSessionLog) {
   tracker.end();
   ASSERT_EQ(g_logged.size(), 2u);  // the log itself leaves out the short ones (ReadingInsightsTest)
   EXPECT_EQ(g_logged[1].docId, "other");
+}
+
+// ---- BookOrbit (x4-orbit): reading time goes to the queue only while syncing is on ----
+
+TEST_F(Tracker, NotSyncingQueuesNothing) {
+  tracker.begin("doc", "T", "A", "/book.epub");
+  readFor(30);
+  tracker.end();
+  EXPECT_TRUE(g_queued.empty());
+}
+
+TEST_F(Tracker, ASessionIsQueuedWithItsStartAndEndProgress) {
+  g_orbitSync = true;
+  g_now = kDayStart + 3600;
+  tracker.begin("doc", "T", "A", "/book.epub");
+  tracker.updateProgress(10);
+  readFor(30);
+  tracker.updateProgress(12);
+  readFor(30);
+  tracker.updateProgress(14);
+  tracker.end();
+  ASSERT_EQ(g_queued.size(), 1u);
+  EXPECT_EQ(g_queued[0].hash, kHash);
+  EXPECT_EQ(g_queued[0].startPercent, 10);
+  EXPECT_EQ(g_queued[0].endPercent, 14);
+  EXPECT_EQ(g_queued[0].seconds, 60u);
+  EXPECT_EQ(g_queued[0].start, static_cast<uint32_t>(kDayStart + 3600));
+}
+
+TEST_F(Tracker, WithoutABookPathNothingIsQueued) {
+  g_orbitSync = true;
+  tracker.begin("doc", "T", "A");
+  readFor(30);
+  tracker.end();
+  EXPECT_TRUE(g_queued.empty());
+}
+
+// Each part of a sitting cut at midnight is a session of its own, for the same book.
+TEST_F(Tracker, TheCutQueuesBothPartsForTheSameBook) {
+  g_orbitSync = true;
+  tracker.begin("doc", "T", "A", "/book.epub");
+  tracker.updateProgress(40);
+  readFor(60);
+  tracker.updateProgress(41);
+  readFor(80);  // cut here
+  tracker.updateProgress(43);
+  readFor(40);
+  tracker.end();
+  ASSERT_EQ(g_queued.size(), 2u);
+  EXPECT_EQ(g_queued[0].hash, kHash);
+  EXPECT_EQ(g_queued[1].hash, kHash);
+  EXPECT_EQ(g_queued[0].startPercent, 40);
+  EXPECT_EQ(g_queued[1].startPercent, 41);
+  EXPECT_EQ(g_queued[1].endPercent, 43);
+  EXPECT_EQ(g_queued[0].seconds + g_queued[1].seconds, 180u);
 }
