@@ -13,6 +13,94 @@
 #include "fontIds.h"
 #include "network/OtaUpdater.h"
 
+#if CP_ORBIT_PROFILE
+namespace {
+// Centred lines, wrapped to the content width. Returns the y below the last line.
+int drawCenteredWrapped(const GfxRenderer& renderer, int y, int width, const char* text,
+                        EpdFontFamily::Style style = EpdFontFamily::REGULAR) {
+  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, text, width, 3, style)) {
+    renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str(), true, style);
+    y += lineHeight;
+  }
+  return y;
+}
+
+// What went wrong, in words for the person holding the reader.
+const char* orbitFailureText(OtaUpdater::OtaUpdaterError reason, bool downloading) {
+  switch (reason) {
+    case OtaUpdater::NO_INTERNET_ERROR:
+      return tr(STR_ORBIT_NO_INTERNET);
+    case OtaUpdater::CHECKSUM_ERROR:
+      return tr(STR_ORBIT_DOWNLOAD_DAMAGED);
+    case OtaUpdater::WRONG_DEVICE_ERROR:
+      return tr(STR_FIRMWARE_WRONG_DEVICE);
+    case OtaUpdater::HTTP_ERROR:
+      return downloading ? tr(STR_ORBIT_DOWNLOAD_STOPPED) : tr(STR_ORBIT_SERVER_UNREACHABLE);
+    case OtaUpdater::INTERNAL_UPDATE_ERROR:
+    case OtaUpdater::VALIDATE_FAILED:
+    case OtaUpdater::UPDATE_OLDER_ERROR:
+    case OtaUpdater::OOM_ERROR:
+      return tr(STR_ORBIT_INSTALL_FAILED);
+    default:
+      return tr(STR_ORBIT_SERVER_UNREACHABLE);
+  }
+}
+}  // namespace
+
+void OtaUpdateActivity::renderOrbit() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect contentRect = UITheme::getContentRect(renderer, true, false);
+  const int width = contentRect.width - metrics.contentSidePadding * 2;
+  const int height = renderer.getLineHeight(UI_10_FONT_ID);
+  const int top = contentRect.y + (contentRect.height - height) / 2;
+
+  int percent = 0;
+  if (state == UPDATE_IN_PROGRESS) {
+    const size_t total = updater.getTotalSize();
+    percent = total > 0 ? static_cast<int>(static_cast<uint64_t>(updater.getProcessedSize()) * 100 / total) : 0;
+    // E-ink: redraw on a whole new percent only.
+    if (static_cast<unsigned int>(percent) == lastUpdaterPercentage) return;
+    lastUpdaterPercentage = percent;
+  }
+
+  renderer.clearScreen();
+  GUI.drawHeader(renderer, Rect{contentRect.x, metrics.topPadding, contentRect.width, metrics.headerHeight},
+                 tr(STR_CHECK_UPDATES));
+
+  const char* backLabel = nullptr;
+  if (state == CHECKING_FOR_UPDATE) {
+    drawCenteredWrapped(renderer, top, width, tr(STR_ORBIT_CHECKING_UPDATES));
+  } else if (state == UPDATE_IN_PROGRESS) {
+    int y = drawCenteredWrapped(renderer, top, width, tr(STR_ORBIT_INSTALLING)) + metrics.verticalSpacing;
+    y = GUI.drawProgressBar(renderer,
+                            Rect{contentRect.x + metrics.contentSidePadding, y, width, metrics.progressBarHeight},
+                            percent, 100) +
+        metrics.verticalSpacing;
+    renderer.drawCenteredText(UI_10_FONT_ID, y, (std::to_string(percent) + "%").c_str());
+    backLabel = tr(STR_CANCEL);
+  } else if (state == NO_UPDATE) {
+    char text[64];
+    snprintf(text, sizeof(text), tr(STR_ORBIT_UP_TO_DATE), CROSSPOINT_VERSION);
+    drawCenteredWrapped(renderer, top, width, text, EpdFontFamily::BOLD);
+    backLabel = tr(STR_BACK);
+  } else if (state == FAILED) {
+    const int y = drawCenteredWrapped(renderer, top, width, tr(STR_UPDATE_FAILED), EpdFontFamily::BOLD);
+    drawCenteredWrapped(renderer, y + metrics.verticalSpacing, width, orbitFailureText(failureReason, downloadStarted));
+    backLabel = tr(STR_BACK);
+  } else if (state == FINISHED) {
+    drawCenteredWrapped(renderer, top, width, tr(STR_ORBIT_UPDATE_INSTALLED), EpdFontFamily::BOLD);
+  }
+  if (backLabel != nullptr) {
+    const auto labels = mappedInput.mapLabels(backLabel, "", "", "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  }
+
+  renderer.displayBuffer();
+  if (state == FINISHED) state = SHUTTING_DOWN;
+}
+#endif
+
 void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   if (!success) {
     LOG_ERR("OTA", "WiFi connection failed, exiting");
@@ -32,7 +120,33 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   // font cache. Idempotent - the secondary buffer is already gone by now.
   releaseMemoryForDownload(renderer, "OTA");
 
+#if CP_ORBIT_PROFILE
+  // A name lookup tells "this Wi-Fi has no internet" apart from "the update server did not answer".
+  IPAddress serverIp;
+  if (!WiFi.hostByName("api.github.com", serverIp)) {
+    LOG_ERR("OTA", "DNS lookup failed: no internet");
+    {
+      RenderLock lock(*this);
+      failureReason = OtaUpdater::NO_INTERNET_ERROR;
+      state = FAILED;
+    }
+    requestUpdate();
+    return;
+  }
+#endif
+
   const auto res = updater.checkForUpdate();
+#if CP_ORBIT_PROFILE
+  // No firmware in the releases that could be read: nothing to offer, so the reader is up to date.
+  if (res == OtaUpdater::NO_UPDATE) {
+    {
+      RenderLock lock(*this);
+      state = NO_UPDATE;
+    }
+    requestUpdate();
+    return;
+  }
+#endif
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);
     {
@@ -40,6 +154,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
       failureReason = res;
       state = FAILED;
     }
+    requestUpdate();
     return;
   }
 
@@ -50,6 +165,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
       RenderLock lock(*this);
       state = NO_UPDATE;
     }
+    requestUpdate();
     return;
   }
 
@@ -62,6 +178,20 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
 
 void OtaUpdateActivity::askToUpdate() {
   ConfirmationActivity::Question question;
+#if CP_ORBIT_PROFILE
+  // The version, what happens to the reader's things, then the opening lines of the notes: the
+  // dialog drops message lines from the end when the panel would not fit, so the notes go first.
+  char headline[64];
+  snprintf(headline, sizeof(headline), tr(STR_ORBIT_VERSION_AVAILABLE), updater.getLatestVersion().c_str());
+  question.title = std::string(tr(STR_CURRENT_VERSION)) + CROSSPOINT_VERSION;
+  question.headline = headline;
+  question.message = tr(STR_ORBIT_UPDATE_QUESTION);
+  if (!updater.getReleaseNotes().empty()) {
+    question.message += "\n\n" + updater.getReleaseNotes();
+  }
+  question.messageMaxLines = 9;
+  question.acceptLabel = StrId::STR_ORBIT_INSTALL;
+#else
   // With a release title, that is the headline and "New update" its caption; without one, the
   // dialog reads as it always has.
   if (updater.getReleaseName().empty()) {
@@ -83,6 +213,7 @@ void OtaUpdateActivity::askToUpdate() {
   // if the panel would not fit the screen.
   question.messageMaxLines = 8;
   question.acceptLabel = StrId::STR_UPDATE;
+#endif
 
   startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput, std::move(question)),
                          [this](const ActivityResult& result) {
@@ -128,6 +259,10 @@ void OtaUpdateActivity::onExit() {
 void OtaUpdateActivity::render(RenderLock&&) {
   // Nothing of our own while asking: the question is the ConfirmationActivity above.
   if (state == WAITING_CONFIRMATION) return;
+#if CP_ORBIT_PROFILE
+  renderOrbit();
+  return;
+#endif
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect contentRect = UITheme::getContentRect(renderer, true, false);
@@ -238,6 +373,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
 
 void OtaUpdateActivity::startUpdate() {
   LOG_DBG("OTA", "New update available, starting download...");
+  downloadStarted = true;
   // The question drew since the check: give its glyph caches back before the transfer.
   releaseMemoryForDownload(renderer, "OTA");
   // The install now streams in one blocking call; drive the progress bar and

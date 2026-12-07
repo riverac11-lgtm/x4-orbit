@@ -188,8 +188,14 @@ void SettingsActivity::onEnter() {
   addToMoved(systemSettings, std::move(SettingInfo::Action(StrId::STR_SCREEN_REPAIR, SettingAction::ScreenRepair)
                                            .withSubcategory(StrId::STR_MENU_SYS_SYSTEM)));
 
+#if CP_ORBIT_PROFILE
+  // x4-orbit updates from its own releases, so the upstream name stays off this heading.
+  addToMoved(systemSettings,
+             std::move(SettingInfo::Separator(StrId::STR_ORBIT_ONLINE_UPDATES).withSubmenu(StrId::STR_SYSTEM_UPDATE)));
+#else
   addToMoved(systemSettings,
              std::move(SettingInfo::Separator(StrId::STR_SYSTEM_UPDATE_TYPE1).withSubmenu(StrId::STR_SYSTEM_UPDATE)));
+#endif
 #if CP_FEATURE_OTA
   addToMoved(systemSettings, std::move(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates)
                                            .withSubmenu(StrId::STR_SYSTEM_UPDATE)));

@@ -28,10 +28,12 @@ class OtaUpdateActivity : public Activity {
   uint32_t lastOtaDrawMs = 0;  // throttles progress redraws during the streaming install
   OtaUpdater updater;
   OtaUpdater::OtaUpdaterError failureReason = OtaUpdater::OK;
+  bool downloadStarted = false;  // a failure after this is the download's, not the check's
 
   void onWifiSelectionComplete(bool success);
   void askToUpdate();
   void startUpdate();
+  void renderOrbit();  // x4-orbit's plain-words screens (CP_ORBIT_PROFILE)
 
  public:
   explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
