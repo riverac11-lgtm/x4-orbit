@@ -54,7 +54,12 @@ Agents on branches orbit-lists (items 1,6), orbit-imgui (2,4), orbit-predecode (
 Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version = 3.1, release notes, push
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
-## NEXT TO-DO: v3.3-beta "BookOrbit integration" (agreed 2026-12-07; WAIT for "implement")
+## v3.3-beta IN PROGRESS (user said implement 2026-12-07). Agents: orbit-update (DONE, merged; menu is
+## Settings > System > System Update > Check for updates), orbit-sync, orbit-status, orbit-account, orbit-catalog
+## (briefs docs/orbit-dev/briefs/v33-*.md; worktrees ~/wt-<name>). Hyphenation trim freed ~300 KB (94.2%).
+## Beta CI: push to branch orbit-beta -> release x4-orbit-beta. Beta version string "3.3-beta.1".
+## Docs drafts: /home/claude/docs33 (update guide). Build env: /home/claude/scratch/pbuild.sh (env x4-orbit).
+## NEXT TO-DO: v3.3-beta "BookOrbit integration" (agreed 2026-12-07)
 Plan A. Beta on Chris's own reader first; roll out to the gift readers (already given out) after he confirms.
 BookOrbit facts (source checked, github.com/bookorbit/bookorbit server/src/modules/koreader + db/schema):
 - e-reader API under /api/v1/koreader, auth headers x-auth-user / x-auth-key (md5(password) or plaintext).
