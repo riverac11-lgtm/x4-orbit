@@ -54,6 +54,41 @@ Agents on branches orbit-lists (items 1,6), orbit-imgui (2,4), orbit-predecode (
 Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version = 3.1, release notes, push
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
+## NEXT TO-DO: v3.3-beta "BookOrbit integration" (agreed 2026-12-07; WAIT for "implement")
+Plan A. Beta on Chris's own reader first; roll out to the gift readers (already given out) after he confirms.
+BookOrbit facts (source checked, github.com/bookorbit/bookorbit server/src/modules/koreader + db/schema):
+- e-reader API under /api/v1/koreader, auth headers x-auth-user / x-auth-key (md5(password) or plaintext).
+  Standard kosync: GET users/auth, PUT syncs/progress, GET syncs/progress/:document (doc = KOReader partial-MD5).
+  Plugin API koreader/plugin/...: book-states (hash, status reading|complete|abandoned, rating 1-5),
+  page-stats (hash, events[page,startTime,durationSeconds,totalPages] -> sessions; <10 s ignored),
+  progress (bulk: hash, percentage, progress, timestamp), match-check; catalog: catalog/manifest (JSON, size<=200,
+  cursor, manifestVersion = cheap "anything new?"), catalog/books?readStatus=unread|reading|finished,
+  books/:id/read-status, books/:id/rating, books/:id/thumbnail, files/:fileId/download.
+- Accounts: OPDS logins (opds_users, username globally unique case-insensitive) belong to a parent BookOrbit user.
+  KOReader sync account: exactly ONE per BookOrbit user (koreader_users unique userId), username unique.
+  Today ALL gift readers have their own OPDS login but under CHRIS's user -> syncing would write into his account.
+- "KOReader account" is only BookOrbit's label; nobody uses the KOReader app. Do not call it KOReader in the UI.
+Items:
+1. Self-update while charging: check GitHub release x4-orbit-latest (version + sha256), download to SD, verify,
+   Home "Update ready: vX. Install?" (Confirm installs via the existing SD-card update path). Ask user: auto vs prompt.
+   Beta channel: a setting / file so only Chris's reader takes beta builds first.
+2. Read status + optional 1-5 stars on Book finished -> BookOrbit (queued, sent on charge run).
+3. Faster JSON book list via catalog/manifest (+ manifestVersion check) instead of the OPDS walk, if flash allows.
+4. Progress sync (two-way) + reading time (page-stats from the v3.2 session log). Measure flash first
+   (CP_FEATURE_KOSYNC=0 today; baseline 98.7%, cap 98.8%). May need a slim client or freeing flash elsewhere.
+5. Safety: sync only switches on when the reader's saved login works on /api/v1/koreader/users/auth
+   (i.e. the person has their own BookOrbit user + matching KOReader login). Otherwise download-only, as now.
+6. EASY on-device account screen (user requirement: non-technical people must be able to change what they need,
+   esp. the OPDS setup): one "BookOrbit account" entry near the top of Settings showing Server, Username, status
+   (Connected / Syncing on / Download only / Can't sign in) with: Test connection, Change username/password (guided,
+   one field per screen, server prefilled), and "Set up from your phone" (shows the reader's address; the web page
+   has a simple form for server/user/password -- reuse the existing web OPDS settings page, simplified).
+   Errors in plain words ("Wrong password", "No internet", "Server not reachable").
+7. Docs: one-page "How to update your reader" PDF (File Transfer upload from a phone, then SD Card Firmware
+   Update; Up+Power rollback), server checklist for Chris (per person: create user, grant library + OPDS +
+   KOReader sync, delete old OPDS login under Chris, recreate same username/password under new user, add
+   KOReader login with same username/password), refresh the quick guide (remove "don't update" line).
+
 ## v3.2 RELEASED (stats rework + clock fix; flash 98.7% = 6471673; 5357 host tests pass). Was: IN PROGRESS (user said "Implement" 2026-11-18): agents orbit-stats (item 1), orbit-clock (item 2);
 ## worktrees ~/wt-stats, ~/wt-clock; briefs docs/orbit-dev/briefs/v32-*.md. Then merge, build (<=98.8%), tests,
 ## [orbit] version = 3.2, release notes, push orbit-next:refs/heads/x4-orbit, verify + send bin.
