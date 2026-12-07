@@ -3,6 +3,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include "BookOrbitAccountActivity.h"
 #include "BootDiagnosticsActivity.h"
 #include "BuildFeatures.h"
 #include "ButtonActionsOverviewActivity.h"
@@ -102,6 +103,12 @@ std::unique_ptr<Activity> createActivityForAction(SettingAction action, GfxRende
       return std::make_unique<CatalogSyncActivity>(renderer, mappedInput, OPDS_STORE.getServers().front(),
                                                    CatalogSyncActivity::Mode::Update, std::string{},
                                                    /*backToSettings=*/true);
+#else
+      return nullptr;
+#endif
+    case SettingAction::BookOrbitAccount:
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+      return std::make_unique<BookOrbitAccountActivity>(renderer, mappedInput);
 #else
       return nullptr;
 #endif

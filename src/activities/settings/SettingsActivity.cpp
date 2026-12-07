@@ -130,6 +130,13 @@ void SettingsActivity::onEnter() {
     insertFontDownloadBelowFontSection();
   }
 
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+  // The library login, first on the first tab: the one thing in Settings people most need to
+  // find and fix themselves. The detailed server list stays under System > Network.
+  displaySettings.insert(displaySettings.begin(),
+                         SettingInfo::Action(StrId::STR_BOOKORBIT_ACCOUNT, SettingAction::BookOrbitAccount));
+#endif
+
   // Device-only ACTION items — subcategory drives separator insertion automatically.
   controlsSettings.insert(controlsSettings.begin(),
                           SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons));

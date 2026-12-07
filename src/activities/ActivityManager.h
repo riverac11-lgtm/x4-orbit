@@ -173,6 +173,10 @@ class ActivityManager {
   void goToSettings(int tab = 0);  // tab: SettingsActivity's category slot (0 = Display)
   void goToClockSettings();
   void goToKOReaderSettings();
+  // Settings > BookOrbit account as the only screen (after a restart): Back opens Settings.
+  // `testNow` tests the saved login on arrival.
+  void goToBookOrbitAccount(bool testNow);
+  void goToLibraryPhoneSetup();  // "Set up from your phone"; Back returns to the account screen
   // The Library on `tab`: Books in `path` (the root when empty); `focusName` selected; on Authors,
   // `author` (a hash) open. Bookmarks is its own screen (GlobalBookmarksActivity). `tabBarFocus`
   // opens with the focus on the tab bar: the tab was changed from there.

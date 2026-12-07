@@ -49,6 +49,11 @@
 #include "WebPathGuard.h"
 #include "WifiCredentialStore.h"
 #include "html/WebSetupPageHtml.generated.h"
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+#include "html/LibraryLoginPageHtml.generated.h"
+#include "util/LibraryAddress.h"
+#include "util/LibraryLogin.h"
+#endif
 #include "network/HttpDownloader.h"
 #include "util/FontDownloadRules.h"
 #include "util/FontManifestReader.h"
@@ -544,6 +549,12 @@ void CrossPointWebServer::begin() {
 
   // Singular, so it cannot be mistaken for the /dictionaries folder on the card.
   server->on("/dictionary", HTTP_GET, [this] { handleDictionaryPage(); });
+
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+  server->on("/library", HTTP_GET, [this] { handleLibraryPage(); });
+  server->on("/api/library", HTTP_GET, [this] { handleGetLibrary(); });
+  server->on("/api/library", HTTP_POST, [this] { handlePostLibrary(); });
+#endif
 
   // OPDS server endpoints
   server->on("/api/opds", HTTP_GET, [this] { handleGetOpdsServers(); });
@@ -3020,6 +3031,65 @@ void CrossPointWebServer::handleDeleteWifiNetwork() {
   LOG_DBG("WEB", "Deleted Wi-Fi network at index %d (SSID: %s)", idx, ssid.c_str());
   server->send(200, "text/plain", "OK");
 }
+
+// ---- Library login (Settings > BookOrbit account > Set up from your phone) ----
+
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+void CrossPointWebServer::handleLibraryPage() const {
+  if (rejectIfLowMemory(server.get(), MIN_HEAP_FOR_HTML)) return;
+  server->sendHeader("Content-Encoding", "gzip");
+  server->sendHeader("Cache-Control", "no-store");
+  server->send_P(200, "text/html", LibraryLoginPageHtml, sizeof(LibraryLoginPageHtml));
+}
+
+void CrossPointWebServer::handleGetLibrary() const {
+  if (rejectIfLowMemory(server.get())) return;
+  JsonDocument doc;
+  const int index = LibraryLogin::findIndex();
+  if (const OpdsServer* entry = index >= 0 ? OPDS_STORE.getServer(static_cast<size_t>(index)) : nullptr) {
+    doc["address"] = LibraryAddress::originOf(entry->url);
+    doc["username"] = entry->username;
+    // Never the password itself, as for /api/opds.
+    doc["hasPassword"] = !entry->password.empty();
+  }
+  sendJson(server.get(), 200, doc);
+}
+
+void CrossPointWebServer::handlePostLibrary() {
+  if (rejectIfLowMemory(server.get())) return;
+  JsonDocument doc;
+  if (!server->hasArg("plain") || deserializeJson(doc, server->arg("plain"))) {
+    server->send(400, "text/plain", "Something went wrong. Reload the page and try again.");
+    return;
+  }
+  const std::string address = doc["address"] | std::string("");
+  const std::string username = doc["username"] | std::string("");
+  // Absent keeps the saved password: the page leaves it out when the field was left empty.
+  const bool hasPassword = doc["password"].is<const char*>();
+  const std::string password = doc["password"] | std::string("");
+  if (address.empty() || username.empty()) {
+    server->send(400, "text/plain", "Please fill in the library address and the username.");
+    return;
+  }
+  switch (LibraryLogin::save(address, username, hasPassword ? &password : nullptr)) {
+    case LibraryLogin::SaveError::None:
+      librarySaves++;
+      LOG_DBG("WEB", "Library login saved");
+      server->send(200, "text/plain", "OK");
+      return;
+    case LibraryLogin::SaveError::BadAddress:
+      server->send(400, "text/plain", "That library address does not look right. Example: https://books.example.com");
+      return;
+    case LibraryLogin::SaveError::TooLong:
+      server->send(400, "text/plain", "The address, username or password is too long.");
+      return;
+    case LibraryLogin::SaveError::Full:
+    case LibraryLogin::SaveError::Card:
+      break;
+  }
+  server->send(500, "text/plain", "The reader could not save the login. Check its SD card and try again.");
+}
+#endif
 
 // ---- OPDS Server API ----
 

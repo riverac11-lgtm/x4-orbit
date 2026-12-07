@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library login</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;padding:24px 16px;background:#f6f5f2;color:#222;font-size:18px}
+main{max-width:420px;margin:0 auto}
+h1{font-size:26px;margin:0 0 6px}
+p{margin:0 0 20px;line-height:1.4;color:#555}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:1px solid #bbb;border-radius:8px;background:#fff}
+small{display:block;color:#666;margin-top:6px;font-size:15px}
+button{width:100%;margin-top:26px;padding:14px;font-size:19px;font-weight:600;border:0;border-radius:8px;background:#222;color:#fff}
+button:disabled{opacity:.5}
+#msg{margin-top:20px;padding:14px;border-radius:8px;display:none;line-height:1.4}
+.ok{background:#e3f4e6;color:#1d5b28}.bad{background:#fbe5e3;color:#8a2419}
+</style>
+</head>
+<body>
+<main>
+<h1>Library login</h1>
+<p>Type the login for your BookOrbit library, then press Save. The reader keeps it.</p>
+<form id="f">
+<label for="a">Library address</label>
+<input id="a" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://books.example.com" required>
+<label for="u">Username</label>
+<input id="u" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" required>
+<label for="p">Password</label>
+<input id="p" type="password" autocomplete="current-password">
+<small id="ph"></small>
+<button id="b" type="submit">Save</button>
+</form>
+<div id="msg"></div>
+</main>
+<script>
+var hasPw=false;
+function $(i){return document.getElementById(i)}
+function say(t,ok){var m=$("msg");m.textContent=t;m.className=ok?"ok":"bad";m.style.display="block"}
+fetch("/api/library").then(function(r){return r.json()}).then(function(d){
+  d=d||{};
+  $("a").value=d.address||"https://";
+  $("u").value=d.username||"";
+  hasPw=!!d.hasPassword;
+  $("ph").textContent=hasPw?"Leave empty to keep the saved password.":"";
+}).catch(function(){$("a").value="https://"});
+$("f").onsubmit=function(e){
+  e.preventDefault();
+  var body={address:$("a").value.trim(),username:$("u").value.trim()};
+  var pw=$("p").value;
+  if(pw||!hasPw)body.password=pw;
+  $("b").disabled=true;
+  fetch("/api/library",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .then(function(r){return r.text().then(function(t){return{ok:r.ok,t:t}})})
+  .then(function(r){
+    if(r.ok){$("p").value="";hasPw=true;say("Saved! Now press Back on the reader. It will check the login for you.",true)}
+    else say(r.t,false);
+  })
+  .catch(function(){say("The reader did not answer. Is it still showing the address? Then try again.",false)})
+  .then(function(){$("b").disabled=false});
+};
+</script>
+</body>
+</html>

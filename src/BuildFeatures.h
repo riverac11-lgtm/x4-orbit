@@ -55,3 +55,9 @@
 #ifndef CP_FEATURE_OTA
 #define CP_FEATURE_OTA 1  // Internet firmware update (the SD-card update stays)
 #endif
+
+#ifndef CP_FEATURE_BOOKORBIT_ACCOUNT
+// Settings > "BookOrbit account": the library login, tested and changed on the reader or from a
+// phone (the /library page).
+#define CP_FEATURE_BOOKORBIT_ACCOUNT 1
+#endif

@@ -17,8 +17,10 @@ PLACEHOLDERS = {}
 # Assets the firmware keeps in flash. Everything else is served from the SD card:
 # it goes into one bundle, web-<hash>.bin, which the firmware pins by SHA-256 and
 # installs into /.crosspoint/web (src/network/WebAssets.h). The setup page stays,
-# because it is what installs the bundle.
-FLASH_ASSETS = {"WebSetupPage.html"}
+# because it is what installs the bundle; so does the library login page (/library),
+# which a person setting up a reader from their phone must reach before any bundle is
+# there, and which leaves the bundle, and so its installed copies, unchanged.
+FLASH_ASSETS = {"WebSetupPage.html", "LibraryLoginPage.html"}
 
 # The contract between the pages and the web server behind them. An installed bundle stays valid
 # for a firmware whose bundle has the same pages and the same WEB_API_VERSION, whichever
