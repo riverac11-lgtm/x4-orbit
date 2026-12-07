@@ -5,12 +5,17 @@ name: x4-orbit firmware
 # web bundle from that release, so both files are attached to it.
 on:
   push:
-    branches: [x4-orbit]
+    branches: [x4-orbit, orbit-beta]
     paths-ignore: ['README.md', 'docs/**']
   workflow_dispatch:
 
 permissions:
-  contents: write  # publishes the x4-orbit-latest release
+  contents: write  # publishes the x4-orbit-latest (or, from orbit-beta, x4-orbit-beta) release
+
+env:
+  # Test builds from branch orbit-beta go to their own pre-release; only a reader already running a
+  # beta looks there. The reader also fetches its web bundle from this tag (scripts/build_html.py).
+  ORBIT_RELEASE_TAG: ${{ github.ref_name == 'orbit-beta' && 'x4-orbit-beta' || 'x4-orbit-latest' }}
 
 jobs:
   build:
@@ -97,7 +102,7 @@ jobs:
       # A rolling pre-release holding the newest build, so its link never changes and the firmware
       # always finds its web bundle there. The firmware file carries the version in its name;
       # files of earlier builds are removed. The body is docs/x4-orbit-release-notes.md.
-      - name: Publish x4-orbit-latest release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}  # a fork's gh would otherwise target the parent repo
@@ -105,6 +110,7 @@ jobs:
           set -uo pipefail
           web=$(ls web-*.bin)
           fw="x4-orbit-$ORBIT_VERSION.bin"
+          chan=latest; [ "$ORBIT_RELEASE_TAG" = x4-orbit-beta ] && chan=beta
           {
             cat docs/x4-orbit-release-notes.md
             echo
@@ -112,13 +118,13 @@ jobs:
             echo "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). Files: \`$fw\` (firmware), \`$web\` (web interface, fetched by the reader itself)."
           } > notes.md
           run() { out=$("$@" 2>&1) || { echo "::error title=release::$* -> ${out//$'\n'/ | }"; exit 1; }; echo "$out"; }
-          if gh release view x4-orbit-latest >/dev/null 2>&1; then
-            run gh release upload x4-orbit-latest "$fw" "$web" --clobber
-            for old in $(gh release view x4-orbit-latest --json assets -q '.assets[].name' | grep -E '\.bin$'); do
-              [ "$old" = "$web" ] || [ "$old" = "$fw" ] || run gh release delete-asset x4-orbit-latest "$old" -y
+          if gh release view "$ORBIT_RELEASE_TAG" >/dev/null 2>&1; then
+            run gh release upload "$ORBIT_RELEASE_TAG" "$fw" "$web" --clobber
+            for old in $(gh release view "$ORBIT_RELEASE_TAG" --json assets -q '.assets[].name' | grep -E '\.bin$'); do
+              [ "$old" = "$web" ] || [ "$old" = "$fw" ] || run gh release delete-asset "$ORBIT_RELEASE_TAG" "$old" -y
             done
-            run gh release edit x4-orbit-latest --title "x4-orbit $ORBIT_VERSION (latest)" --notes-file notes.md --target "$GITHUB_SHA"
+            run gh release edit "$ORBIT_RELEASE_TAG" --title "x4-orbit $ORBIT_VERSION ($chan)" --notes-file notes.md --target "$GITHUB_SHA"
           else
-            run gh release create x4-orbit-latest "$fw" "$web" --prerelease \
-              --title "x4-orbit $ORBIT_VERSION (latest)" --notes-file notes.md --target "$GITHUB_SHA"
+            run gh release create "$ORBIT_RELEASE_TAG" "$fw" "$web" --prerelease \
+              --title "x4-orbit $ORBIT_VERSION ($chan)" --notes-file notes.md --target "$GITHUB_SHA"
           fi
