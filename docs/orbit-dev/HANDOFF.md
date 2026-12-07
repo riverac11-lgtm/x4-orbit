@@ -69,9 +69,13 @@ BookOrbit facts (source checked, github.com/bookorbit/bookorbit server/src/modul
   Today ALL gift readers have their own OPDS login but under CHRIS's user -> syncing would write into his account.
 - "KOReader account" is only BookOrbit's label; nobody uses the KOReader app. Do not call it KOReader in the UI.
 Items:
-1. Self-update while charging: check GitHub release x4-orbit-latest (version + sha256), download to SD, verify,
-   Home "Update ready: vX. Install?" (Confirm installs via the existing SD-card update path). Ask user: auto vs prompt.
-   Beta channel: a setting / file so only Chris's reader takes beta builds first.
+1. Updates ONLY when the person asks (user decision 2026-12-07: NO automatic download or install, ever).
+   Settings > System > "Check for updates": goes online, compares with Chris's GitHub release x4-orbit-latest
+   (version + sha256), shows "Version X is available" + first lines of notes, "Download and install?" ->
+   download to SD, verify sha256, install via the existing SD-card update path, restart. "You're up to date"
+   otherwise. Chris tells people when to do it. Beta: Chris's reader checks a separate beta release tag
+   (e.g. x4-orbit-beta), chosen by a hidden/advanced setting, so test builds never reach the others.
+   Keep the manual SD-card update + File Transfer upload path as the fallback.
 2. Read status + optional 1-5 stars on Book finished -> BookOrbit (queued, sent on charge run).
 3. Faster JSON book list via catalog/manifest (+ manifestVersion check) instead of the OPDS walk, if flash allows.
 4. Progress sync (two-way) + reading time (page-stats from the v3.2 session log). Measure flash first
@@ -84,8 +88,8 @@ Items:
    one field per screen, server prefilled), and "Set up from your phone" (shows the reader's address; the web page
    has a simple form for server/user/password -- reuse the existing web OPDS settings page, simplified).
    Errors in plain words ("Wrong password", "No internet", "Server not reachable").
-7. Docs: one-page "How to update your reader" PDF (File Transfer upload from a phone, then SD Card Firmware
-   Update; Up+Power rollback), server checklist for Chris (per person: create user, grant library + OPDS +
+7. Docs: one-page "How to update your reader" PDF (first time: File Transfer upload from a phone, then SD Card
+   Firmware Update; after v3.3: Settings > System > Check for updates; Up+Power rollback), server checklist for Chris (per person: create user, grant library + OPDS +
    KOReader sync, delete old OPDS login under Chris, recreate same username/password under new user, add
    KOReader login with same username/password), refresh the quick guide (remove "don't update" line).
 
