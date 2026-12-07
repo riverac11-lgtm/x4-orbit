@@ -80,6 +80,9 @@ Items:
 3. Faster JSON book list via catalog/manifest (+ manifestVersion check) instead of the OPDS walk, if flash allows.
 4. Progress sync (two-way) + reading time (page-stats from the v3.2 session log). Measure flash first
    (CP_FEATURE_KOSYNC=0 today; baseline 98.7%, cap 98.8%). May need a slim client or freeing flash elsewhere.
+   STATUS 2026-12-07: Chris has NOT created per-person BookOrbit users yet; all gift readers stay download-only.
+   For the beta, Chris's own reader needs a KOReader login on HIS user with the same username/password as his
+   reader's OPDS login (one KOReader login per user, so check whether he already has one).
 5. Safety: sync only switches on when the reader's saved login works on /api/v1/koreader/users/auth
    (i.e. the person has their own BookOrbit user + matching KOReader login). Otherwise download-only, as now.
 6. EASY on-device account screen (user requirement: non-technical people must be able to change what they need,
