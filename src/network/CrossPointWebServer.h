@@ -103,6 +103,10 @@ class CrossPointWebServer {
   // Get the port number
   uint16_t getPort() const { return port; }
 
+  // How many times the /library page saved the library login this session (wraps). The phone setup
+  // screen polls it to say "Login saved".
+  uint8_t libraryLoginSaves() const { return librarySaves; }
+
  private:
   std::unique_ptr<WebServer> server = nullptr;
   std::unique_ptr<WebSocketsServer> wsServer = nullptr;
@@ -180,6 +184,13 @@ class CrossPointWebServer {
 
     FontUploadState() = default;
   } fontUpload;
+
+  // The simple library login page for "Set up from your phone" (in flash, like the setup page, so
+  // it works before the web bundle is installed)
+  void handleLibraryPage() const;
+  void handleGetLibrary() const;
+  void handlePostLibrary();
+  uint8_t librarySaves = 0;
 
   // OPDS server handlers
   void handleGetOpdsServers() const;

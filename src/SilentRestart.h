@@ -6,13 +6,15 @@
 // teardown scatters long-lived allocations across the heap, leaving ~50KB of
 // contiguous space unrecoverable without a reboot.
 
-void silentRestart();                    // home screen
-void silentRestartToReader();            // currently-open EPUB (APP_STATE.openEpubPath)
-void silentRestartToClockSettings();     // clock / time settings screen
-void silentRestartToKOReaderSettings();  // KOReader sync settings screen
-void silentRestartToSettings();          // Settings screen
-void silentRestartToFileTransferOpds();  // File Transfer, on its OPDS Browser row
-void silentRestartToOnlineLibrary();     // the Online Library (its saved catalog)
+void silentRestart();                     // home screen
+void silentRestartToReader();             // currently-open EPUB (APP_STATE.openEpubPath)
+void silentRestartToClockSettings();      // clock / time settings screen
+void silentRestartToKOReaderSettings();   // KOReader sync settings screen
+void silentRestartToSettings();           // Settings screen
+void silentRestartToFileTransferOpds();   // File Transfer, on its OPDS Browser row
+void silentRestartToOnlineLibrary();      // the Online Library (its saved catalog)
+void silentRestartToBookOrbitAccount();   // BookOrbit account screen, testing the login
+void silentRestartToLibraryPhoneSetup();  // "Set up from your phone"
 
 // One-shot guarded variant for heap-fragmentation recovery: allows only one
 // restart attempt across consecutive silent boots until a non-silent boot

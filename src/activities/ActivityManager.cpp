@@ -35,10 +35,12 @@
 #include "home/HomeActivity.h"
 #include "home/HomeMoreActivity.h"
 #include "network/CrossPointWebServerActivity.h"
+#include "network/LibraryPhoneSetupActivity.h"
 #include "network/SerialTransferActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "reader/KOReaderSyncActivity.h"
 #include "reader/ReaderActivity.h"
+#include "settings/BookOrbitAccountActivity.h"
 #include "settings/ClockSettingsActivity.h"
 #include "settings/KOReaderSettingsActivity.h"
 #include "settings/OpdsServerListActivity.h"
@@ -541,6 +543,14 @@ void ActivityManager::goToClockSettings() {
 
 void ActivityManager::goToKOReaderSettings() {
   replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput));
+}
+
+void ActivityManager::goToBookOrbitAccount(const bool testNow) {
+  replaceActivity(std::make_unique<BookOrbitAccountActivity>(renderer, mappedInput, testNow, /*isRoot=*/true));
+}
+
+void ActivityManager::goToLibraryPhoneSetup() {
+  replaceActivity(std::make_unique<LibraryPhoneSetupActivity>(renderer, mappedInput));
 }
 
 // The Library is the file browser in one of its tab modes (every one has the same views, keys and

@@ -236,10 +236,15 @@ constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 7;
 constexpr uint32_t SILENT_REBOOT_TARGET_FILE_TRANSFER_OPDS = 8;
 // Boot into the Online Library after its update or download screen left Wi-Fi on.
 constexpr uint32_t SILENT_REBOOT_TARGET_ONLINE_LIBRARY = 9;
+// Boot into the BookOrbit account screen and test the login, after "Set up from your phone".
+constexpr uint32_t SILENT_REBOOT_TARGET_BOOKORBIT_ACCOUNT = 10;
+// Boot into "Set up from your phone" when it was chosen with Wi-Fi already up (after a test):
+// the web server wants the heap a fresh boot gives it.
+constexpr uint32_t SILENT_REBOOT_TARGET_LIBRARY_PHONE_SETUP = 11;
 // Upper bound for the cold-boot sanity check on silentRebootTarget (RTC_NOINIT is
 // uninitialized on power-up). Must equal the highest target above — keep it in
 // sync when adding one, or the new target silently reads as HOME.
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_ONLINE_LIBRARY;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_LIBRARY_PHONE_SETUP;
 constexpr uint32_t HEAP_RECOVERY_RESTART_LATCH_MAGIC = 0x48EA9C01;
 
 // How the device is coming back to life, resolved once at boot. Both resume
@@ -333,6 +338,24 @@ void silentRestartToOnlineLibrary() {
   globalReadingSessionTracker().end();
   armSilentReboot(SILENT_REBOOT_TARGET_ONLINE_LIBRARY);
   LOG_DBG("MAIN", "Silent restart (target=online-library)");
+  delay(50);
+  ESP.restart();
+}
+
+void silentRestartToBookOrbitAccount() {
+  if (deepSleepInProgress) return;
+  globalReadingSessionTracker().end();
+  armSilentReboot(SILENT_REBOOT_TARGET_BOOKORBIT_ACCOUNT);
+  LOG_DBG("MAIN", "Silent restart (target=bookorbit-account)");
+  delay(50);
+  ESP.restart();
+}
+
+void silentRestartToLibraryPhoneSetup() {
+  if (deepSleepInProgress) return;
+  globalReadingSessionTracker().end();
+  armSilentReboot(SILENT_REBOOT_TARGET_LIBRARY_PHONE_SETUP);
+  LOG_DBG("MAIN", "Silent restart (target=library-phone-setup)");
   delay(50);
   ESP.restart();
 }
@@ -1730,6 +1753,12 @@ void setup() {
   } else if (resume == BootResume::Silent && silentRebootTargetSnapshot == SILENT_REBOOT_TARGET_ONLINE_LIBRARY &&
              OPDS_STORE.hasServers()) {
     activityManager.goToOnlineLibrary();
+#if CP_FEATURE_BOOKORBIT_ACCOUNT
+  } else if (resume == BootResume::Silent && silentRebootTargetSnapshot == SILENT_REBOOT_TARGET_BOOKORBIT_ACCOUNT) {
+    activityManager.goToBookOrbitAccount(/*testNow=*/true);
+  } else if (resume == BootResume::Silent && silentRebootTargetSnapshot == SILENT_REBOOT_TARGET_LIBRARY_PHONE_SETUP) {
+    activityManager.goToLibraryPhoneSetup();
+#endif
   } else if (resume == BootResume::Silent) {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale

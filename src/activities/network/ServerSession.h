@@ -49,9 +49,9 @@ class ServerSession {
   CrossPointWebServer* webServer() const { return server.get(); }
 
   // Stops the server, mDNS and the link watch. If WiFi was brought up, disconnects it and restarts
-  // to Home, and does not return. Anything of the caller's own on the network (the hotspot's DNS
-  // server) goes before this.
-  void end();
+  // through `restart` (Home unless the caller names another screen), and does not return. Anything
+  // of the caller's own on the network (the hotspot's DNS server) goes before this.
+  void end(void (*restart)() = nullptr);
 
  private:
   GfxRenderer& renderer;

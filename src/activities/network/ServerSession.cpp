@@ -98,7 +98,7 @@ bool ServerSession::serve(const int rounds) {
   return true;
 }
 
-void ServerSession::end() {
+void ServerSession::end(void (*restart)()) {
   linkWatch.stop();  // before the disconnect below, a drop of our own making
   server.reset();    // its destructor stops it
   MDNS.end();
@@ -112,5 +112,9 @@ void ServerSession::end() {
     WiFi.disconnect(false);
   }
   delay(30);
-  silentRestart();
+  if (restart) {
+    restart();
+  } else {
+    silentRestart();
+  }
 }
