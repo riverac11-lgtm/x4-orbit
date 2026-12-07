@@ -30,6 +30,7 @@
 #include "components/themes/ListTouchBand.h"
 #include "components/themes/PanelMetrics.h"
 #include "fontIds.h"
+#include "util/BookOrbitSync.h"
 
 namespace {
 constexpr time_t NTP_RESYNC_MIN_INTERVAL_SEC = 15 * 60;
@@ -662,6 +663,10 @@ void KOReaderSyncActivity::onEnter() {
   LOG_DBG("KOSync", "Standalone sync start: path=%s spine=%d page=%d/%d intent=%d", epubPath.c_str(), currentSpineIndex,
           currentPage, totalPagesInSpine, static_cast<int>(syncIntent));
 
+  // x4-orbit: the login comes from the BookOrbit account, checked again here in case it changed
+  // since the reader looked.
+  BookOrbitSync::apply();
+
   // Check for credentials first
   if (!KOREADER_STORE.hasCredentials()) {
     state = NO_CREDENTIALS;
@@ -733,8 +738,12 @@ void KOReaderSyncActivity::onEnter() {
 
   // Launch WiFi selection subactivity
   LOG_DBG("KOSync", "Launching WifiSelectionActivity...");
-  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
+  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, true, quietSync()),
                          [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
+}
+
+bool KOReaderSyncActivity::quietSync() const {
+  return BookOrbitSync::followsAccount() && syncIntent == KOReaderSyncIntentState::AUTO_PUSH;
 }
 
 void KOReaderSyncActivity::onExit() {
@@ -1298,6 +1307,12 @@ void KOReaderSyncActivity::computeRemoteChapter() {
 }
 
 void KOReaderSyncActivity::loop() {
+  // A sync nobody asked for (x4-orbit: closing a book) fails without a screen to dismiss; the
+  // next close, or the charging run, sends the position later.
+  if (quietSync() && (state == NO_CREDENTIALS || state == SYNC_FAILED)) {
+    resumeReader(KOReaderSyncOutcomeState::FAILED);
+    return;
+  }
   if (state == NO_CREDENTIALS || state == SYNC_FAILED || state == UPLOAD_COMPLETE || state == APPLY_COMPLETE ||
       state == SYNC_COMPLETE) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {

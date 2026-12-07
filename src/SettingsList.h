@@ -655,6 +655,8 @@ inline void buildSettings(const RowSink& emit) {
   emit(SettingInfo::Toggle(StrId::STR_USE_WEATHER, &CrossPointSettings::useWeather, "useWeather", StrId::STR_WEATHER));
 
   // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
+  // Not on x4-orbit (CP_FEATURE_KOSYNC=0): there sync follows the BookOrbit account (BookOrbitSync.h).
+#if CP_FEATURE_KOSYNC
   emit(SettingInfo::DynamicString(
       StrId::STR_SYNC_SERVER_URL, static_cast<SettingInfo::StringGetterFn>(getKoReaderServerUrl),
       [](void*, const std::string& v) {
@@ -751,6 +753,7 @@ inline void buildSettings(const RowSink& emit) {
            "koShowSyncIndicator", StrId::STR_KOREADER_SYNC)
            .withSubmenu(StrId::STR_MENU_KOSYNC_AUTO));
 #endif  // CROSSPOINT_KOREADER_AUTOSYNC
+#endif  // CP_FEATURE_KOSYNC
 
   // --- Status Bar Settings (web-only, uses StatusBarSettingsActivity) ---
   emit(SettingInfo::Enum(StrId::STR_UPPER_PROGRESS_BAR, &CrossPointSettings::statusBarUpperProgressBar,

@@ -73,6 +73,7 @@
 #include "fontIds.h"
 #include "images/LoadingIcon.h"
 #include "platform/UsbSerialJtagHandoff.h"
+#include "util/BookOrbitSync.h"
 #include "util/ButtonNavigator.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SerialLineBuffer.h"
@@ -1541,6 +1542,8 @@ void setup() {
   AUTOSYNC_STATE.loadFromFile();
 #endif
   OPDS_STORE.loadFromFile();
+  // x4-orbit: progress sync follows the BookOrbit account, not koreader.json (BookOrbitSync.h).
+  BookOrbitSync::apply();
   WEATHER_SETTINGS.loadFromFile();
   // The battery at wake, for the "days of reading left" estimate; written out at the next sleep.
   BatteryLog::begin(static_cast<uint8_t>(powerManager.getBatteryPercentage()), gpio.isUsbConnected());
