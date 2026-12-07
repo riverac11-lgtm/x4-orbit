@@ -54,7 +54,11 @@ Agents on branches orbit-lists (items 1,6), orbit-imgui (2,4), orbit-predecode (
 Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version = 3.1, release notes, push
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
-## v3.3-beta IN PROGRESS (user said implement 2026-12-07). Agents: orbit-update (DONE, merged; menu is
+## v3.3-beta.1 PUBLISHED 2026-12-07 as release x4-orbit-beta (branch orbit-beta = orbit-next 7ba9359+CI fix;
+## flash 94.8%). Stable x4-orbit-latest still v3.2. Chris tests on his own reader first; then: stable v3.3 =
+## set [orbit] version 3.3, push orbit-next:refs/heads/x4-orbit. Docs PDFs in /home/claude/docs33 + manual/.
+## Open points: Rate-it is the default row on Book finished (Confirm rates instead of Home) - ask Chris.
+## (was: IN PROGRESS, user said implement 2026-12-07). Agents: orbit-update (DONE, merged; menu is
 ## Settings > System > System Update > Check for updates), orbit-sync, orbit-status, orbit-account, orbit-catalog
 ## (briefs docs/orbit-dev/briefs/v33-*.md; worktrees ~/wt-<name>). Hyphenation trim freed ~300 KB (94.2%).
 ## Beta CI: push to branch orbit-beta -> release x4-orbit-beta. Beta version string "3.3-beta.1".
