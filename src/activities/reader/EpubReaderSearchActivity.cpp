@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "BuildFeatures.h"
 #include "MappedInputManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -27,6 +28,13 @@ EpubReaderSearchActivity::EpubReaderSearchActivity(GfxRenderer& renderer, Mapped
 
 void EpubReaderSearchActivity::onEnter() {
   Activity::onEnter();
+#if CP_ORBIT_PROFILE
+  // x4-orbit: every search is its own thing. Straight to an empty keyboard: no list from the
+  // last search, no recent queries. (The last list still backs the menu's Next/Previous match.)
+  query.clear();
+  askForQuery();
+  return;
+#endif
   std::string text;
   if (Storage.exists(searchlist::RECENT_PATH) &&
       Storage.readFileToString("SRCH", searchlist::RECENT_PATH, 1024, text)) {
@@ -168,7 +176,7 @@ void EpubReaderSearchActivity::startSearch(const std::string& text) {
   if (queryStore) *queryStore = text;
   if (wholeWordStore) *wholeWordStore = wholeWord;
   needle = booksearch::foldQuery(text);
-  if (!needle.empty() && searchlist::addRecent(recent, text)) {
+  if (!CP_ORBIT_PROFILE && !needle.empty() && searchlist::addRecent(recent, text)) {
     Storage.writeFile(searchlist::RECENT_PATH, String(searchlist::joinRecent(recent).c_str()));
   }
   view = View::Results;
