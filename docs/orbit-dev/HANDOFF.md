@@ -54,6 +54,9 @@ Agents on branches orbit-lists (items 1,6), orbit-imgui (2,4), orbit-predecode (
 Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version = 3.1, release notes, push
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
+## v3.3-beta.3 PUBLISHED 2026-12-09: OTA fix (GitHub 302 has a 4.2 KB CSP header > SecureHttpClient MAX_LINE 4096;
+## ported upstream LineRead::Overlong skip) + /.crosspoint/update-log.txt. Chris installs by hand; NEXT: publish
+## beta.4 (version bump only) so he can test OTA beta.3 -> beta.4.
 ## v3.3-beta.2 PUBLISHED 2026-12-09 (quiet "Syncing, please wait..." on book close). Offered to Chris, unanswered:
 ## Home as default row on Book finished (unanswered). TO-DO next beta (agreed 2026-12-09): optional setting
 ## "Send my place when going to sleep" (off by default; same quiet Syncing screen; skip if no known Wi-Fi).
