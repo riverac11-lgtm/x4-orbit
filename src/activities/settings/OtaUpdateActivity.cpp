@@ -77,7 +77,11 @@ void OtaUpdateActivity::renderOrbit() {
                             Rect{contentRect.x + metrics.contentSidePadding, y, width, metrics.progressBarHeight},
                             percent, 100) +
         metrics.verticalSpacing;
-    renderer.drawCenteredText(UI_10_FONT_ID, y, (std::to_string(percent) + "%").c_str());
+    // The bar already prints the percentage; under it, how much of the file has arrived.
+    char amount[40];
+    snprintf(amount, sizeof(amount), "%.1f of %.1f MB", updater.getProcessedSize() / 1048576.0,
+             updater.getTotalSize() / 1048576.0);
+    renderer.drawCenteredText(UI_10_FONT_ID, y, amount);
     backLabel = tr(STR_CANCEL);
   } else if (state == NO_UPDATE) {
     char text[64];
