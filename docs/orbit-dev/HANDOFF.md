@@ -55,7 +55,8 @@ Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version =
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
 ## v3.3-beta.2 PUBLISHED 2026-12-09 (quiet "Syncing, please wait..." on book close). Offered to Chris, unanswered:
-## Home as default row on Book finished; optional "send my place when going to sleep" (off by default).
+## Home as default row on Book finished (unanswered). TO-DO next beta (agreed 2026-12-09): optional setting
+## "Send my place when going to sleep" (off by default; same quiet Syncing screen; skip if no known Wi-Fi).
 ## v3.3-beta.1 PUBLISHED 2026-12-07 as release x4-orbit-beta (branch orbit-beta = orbit-next 7ba9359+CI fix;
 ## flash 94.8%). Stable x4-orbit-latest still v3.2. Chris tests on his own reader first; then: stable v3.3 =
 ## set [orbit] version 3.3, push orbit-next:refs/heads/x4-orbit. Docs PDFs in /home/claude/docs33 + manual/.
