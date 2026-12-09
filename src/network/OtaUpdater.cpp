@@ -1,13 +1,16 @@
 #include "OtaUpdater.h"
 
 #include <Arduino.h>
+#include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <OrbitRelease.h>
 #include <ReleaseJsonParser.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 // clang-format off
 // HttpDownloader.h pulls Arduino/SdFat, whose macros collide with lwip's
@@ -18,6 +21,7 @@
 #include "FirmwareBoardTag.h"
 #include "FirmwareFlasher.h"
 #include "HttpDownloader.h"
+#include "UpdateLog.h"
 #include <bootloader_common.h>
 #include <esp_flash_partitions.h>
 #include <esp_heap_caps.h>
@@ -107,8 +111,14 @@ OtaUpdater::OtaUpdaterError OtaUpdater::readRelease(const char* releaseApiUrl, c
   // Adapted from crosspoint-reader/crosspoint-reader (MIT),
   // PR #1810 by znelson and contributors.
   LOG_DBG("OTA", "Reading release metadata at %s", releaseApiUrl);
+  const char* tagStart = strrchr(releaseApiUrl, '/');
+  lastRelease = tagStart != nullptr ? tagStart + 1 : releaseApiUrl;
+  lastStage = FailureStage::Metadata;
 
   for (int attempt = 1; attempt <= otaHttpMaxAttempts; ++attempt) {
+    lastTrace = crosspoint::DownloadTrace{};
+    haveTrace = true;
+    lastAttempts = static_cast<uint8_t>(attempt);
     ReleaseJsonParser releaseParser;
     if (assetName != nullptr) {
       releaseParser.setFirmwareAssetName(assetName);
@@ -133,7 +143,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::readRelease(const char* releaseApiUrl, c
           }
           return true;
         },
-        true);
+        true, "", "", &lastTrace);
 
     // The notes are only shown, so a stream that fails between the asset and the
     // notes still delivered the update; it is not retried for them.
@@ -292,6 +302,10 @@ void OtaUpdater::cancelUpdate() {
 }
 
 OtaUpdater::OtaUpdaterError OtaUpdater::beginInstallUpdate() {
+  // A failure from here on is the install's, not the check's; no transfer has run yet.
+  lastStage = FailureStage::Download;
+  haveTrace = false;
+  lastAttempts = 0;
   if (!isUpdateNewer()) {
     return UPDATE_OLDER_ERROR;
   }
@@ -466,6 +480,11 @@ OtaUpdater::OtaUpdaterError OtaUpdater::performInstallUpdateStep() {
     return true;
   };
 
+  lastTrace = crosspoint::DownloadTrace{};
+  haveTrace = true;
+  lastAttempts = 1;
+  lastStage = FailureStage::Download;
+
   // Verify-only (fail closed): a MITM must not be able to downgrade the firmware
   // download to an unverified connection by presenting a bad cert. Restartable, so on a
   // tight heap (the C3 boards) the image comes in Range chunks: GitHub sends 16 KB TLS
@@ -512,8 +531,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::performInstallUpdateStep() {
         }
         return true;
       },
-      restart);
+      restart, &lastTrace);
   const bool fetchOk = fetchResult == HttpDownloader::OK;
+  // The transfer itself did not fail: a failure from here on is the image's (device, write, digest).
+  if (fetchOk || wrongChip || tagScanner.mismatch() || !writeOk || restartFailed) {
+    lastStage = FailureStage::AfterDownload;
+  }
 
   esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
   installDone = true;
@@ -595,4 +618,76 @@ OtaUpdater::OtaUpdaterError OtaUpdater::performInstallUpdateStep() {
   LOG_INF("OTA", "Update completed (%zu bytes)", processedSize);
   installResult = OK;
   return installResult;
+}
+
+namespace {
+const char* errorName(const OtaUpdater::OtaUpdaterError error) {
+  switch (error) {
+    case OtaUpdater::OK:
+      return "OK";
+    case OtaUpdater::NO_UPDATE:
+      return "NO_UPDATE";
+    case OtaUpdater::HTTP_ERROR:
+      return "HTTP_ERROR";
+    case OtaUpdater::JSON_PARSE_ERROR:
+      return "JSON_PARSE_ERROR";
+    case OtaUpdater::UPDATE_OLDER_ERROR:
+      return "UPDATE_OLDER_ERROR";
+    case OtaUpdater::INTERNAL_UPDATE_ERROR:
+      return "INTERNAL_UPDATE_ERROR";
+    case OtaUpdater::OOM_ERROR:
+      return "OOM_ERROR";
+    case OtaUpdater::METADATA_TOO_LARGE_ERROR:
+      return "METADATA_TOO_LARGE_ERROR";
+    case OtaUpdater::UPDATE_CANCELLED:
+      return "UPDATE_CANCELLED";
+    case OtaUpdater::UPDATE_IN_PROGRESS:
+      return "UPDATE_IN_PROGRESS";
+    case OtaUpdater::VALIDATE_FAILED:
+      return "VALIDATE_FAILED";
+    case OtaUpdater::WRONG_DEVICE_ERROR:
+      return "WRONG_DEVICE_ERROR";
+    case OtaUpdater::CHECKSUM_ERROR:
+      return "CHECKSUM_ERROR";
+    case OtaUpdater::NO_INTERNET_ERROR:
+      return "NO_INTERNET_ERROR";
+  }
+  return "?";
+}
+
+update_log::Stage reportStage(const OtaUpdater::OtaUpdaterError error, const bool metadata, const bool download) {
+  if (error == OtaUpdater::NO_INTERNET_ERROR) return update_log::Stage::NameLookup;
+  if (metadata) return update_log::Stage::Metadata;
+  return download ? update_log::Stage::Download : update_log::Stage::AfterDownload;
+}
+}  // namespace
+
+bool OtaUpdater::saveFailureLog(const OtaUpdaterError error) const {
+  update_log::Report report;
+  report.result = errorName(error);
+  report.stage = reportStage(error, lastStage == FailureStage::Metadata, lastStage == FailureStage::Download);
+  if (report.stage == update_log::Stage::Metadata) report.release = lastRelease;
+  report.runningVersion = CROSSPOINT_VERSION;
+  report.offeredVersion = updateAvailable ? latestVersion.c_str() : "";
+  report.imageBytes = otaSize;
+  report.haveTrace = haveTrace && report.stage != update_log::Stage::NameLookup;
+  report.trace = lastTrace;
+  report.attempts = report.stage == update_log::Stage::NameLookup ? 0 : lastAttempts;
+  report.uptimeMs = millis();
+  // An unset clock reads as a date near 1970; the log then says so rather than print it.
+  const time_t now = time(nullptr);
+  report.epoch = now > 1700000000 ? static_cast<int64_t>(now) : 0;
+  report.freeHeap = esp_get_free_heap_size();
+  report.largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
+
+  const auto text = makeUniqueNoThrow<char[]>(update_log::kMaxBytes);
+  if (!text) return false;
+  const size_t len = update_log::format(report, text.get(), update_log::kMaxBytes);
+  Storage.mkdir("/.crosspoint");
+  FsFile file;
+  if (!Storage.openFileForWrite("OTA", update_log::kPath, file)) return false;
+  const bool written = file.write(reinterpret_cast<const uint8_t*>(text.get()), len) == len;
+  const bool closed = file.close();
+  if (written && closed) LOG_INF("OTA", "failure details saved to %s", update_log::kPath);
+  return written && closed;
 }

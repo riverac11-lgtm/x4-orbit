@@ -45,6 +45,15 @@ constexpr int HTTP_TIMEOUT_MS = 60000;
 // where they are host-tested.
 using Sink = crosspoint::DownloadSink;
 
+// update_log::transferResultText() (UpdateLog.cpp) names these codes by number.
+static_assert(crosspoint::SecureHttpClient::ERR_BAD_URL == -1 && crosspoint::SecureHttpClient::ERR_CONNECT == -2 &&
+                  crosspoint::SecureHttpClient::ERR_SEND == -3 && crosspoint::SecureHttpClient::ERR_TIMEOUT == -4 &&
+                  crosspoint::SecureHttpClient::ERR_TOO_MANY_REDIRECTS == -5 &&
+                  crosspoint::SecureHttpClient::ERR_ABORTED == -6 &&
+                  crosspoint::SecureHttpClient::ERR_TRUNCATED == -7 && crosspoint::ERR_REWIND == -20 &&
+                  crosspoint::ERR_RESOURCE_CHANGED == -21,
+              "update the names in src/network/UpdateLog.cpp");
+
 bool isRedirect(int status) {
   return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
 }
@@ -150,6 +159,9 @@ HttpDownloader::DownloadError runGetSecure(const std::string& url, const std::st
   // A one-shot download is its own session: whatever it learns ends with it.
   crosspoint::ChunkSession chunking;
   const int rc = crosspoint::downloadToSink(http, url, sink, chunking, &largestFreeBlock);
+  if (sink.trace != nullptr && http.lastHandshakeMinLargest() != SIZE_MAX) {
+    sink.trace->handshakeMinLargest = http.lastHandshakeMinLargest();
+  }
   // Log the handshake heap trough on EVERY path (incl. early abort via
   // treatAbortAsSuccess) so the TLS-specific low-water is always captured,
   // distinct from the all-time ESP.getMinFreeHeap() figure.
@@ -310,13 +322,14 @@ bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData
 }
 
 bool HttpDownloader::fetchUrlVerified(const std::string& url, const DataCallback& onData, bool treatAbortAsSuccess,
-                                      const std::string& username, const std::string& password) {
+                                      const std::string& username, const std::string& password, Trace* trace) {
   LOG_DBG("HTTP", "Fetching (stream, verify-only): %s", url.c_str());
   if (!onData) {
     return false;
   }
   Sink sink;
   sink.write = [&onData](const uint8_t* data, size_t len) { return onData(data, len); };
+  sink.trace = trace;
   // Strict: OTA never honours the skip-validation setting.
   const DownloadError result = runGetDispatch(url, username, password, sink, TlsPolicy::Strict);
   if (result == OK) {
@@ -327,11 +340,13 @@ bool HttpDownloader::fetchUrlVerified(const std::string& url, const DataCallback
 
 HttpDownloader::DownloadError HttpDownloader::fetchVerifiedRestartable(const std::string& url,
                                                                        const DataCallback& onData,
-                                                                       const std::function<bool()>& restart) {
+                                                                       const std::function<bool()>& restart,
+                                                                       Trace* trace) {
   LOG_DBG("HTTP", "Fetching (restartable, verify-only): %s", url.c_str());
   if (!onData || !restart) return HTTP_ERROR;
   Sink sink;
   sink.write = [&onData](const uint8_t* data, size_t len) { return onData(data, len); };
+  sink.trace = trace;
   sink.rewind = restart;  // what makes the transfer eligible for Range chunks
   return runGetDispatch(url, "", "", sink, TlsPolicy::Strict);
 }

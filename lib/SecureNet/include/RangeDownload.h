@@ -11,6 +11,7 @@
 #include <functional>
 #include <string>
 
+#include "DownloadTrace.h"
 #include "HttpRange.h"
 #include "SecureHttpClient.h"
 
@@ -27,6 +28,8 @@ struct DownloadSink {
   std::function<bool(size_t downloaded, size_t total)> progress;
   size_t total = 0;
   size_t downloaded = 0;
+  // Not owned; when set, downloadToSink() reports there how the download ended.
+  DownloadTrace* trace = nullptr;
 };
 
 // What one session learns about chunked downloads: an HttpDownloader::Session across its files, or a

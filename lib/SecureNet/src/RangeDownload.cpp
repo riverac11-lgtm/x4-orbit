@@ -4,6 +4,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <cstdio>
 
 namespace crosspoint {
 
@@ -55,6 +56,23 @@ int chunkedGet(SecureHttpClient& http, const std::string& url, DownloadSink& sin
     }
   } guard{http};
   http.setQuietRequests(true);
+  unsigned requests = 0;
+  unsigned chunksDone = 0;
+  hr::RetryBudget retries;
+  // Whatever way the loop ends, the report gets its counts.
+  struct TraceGuard {
+    DownloadTrace* trace;
+    const unsigned& requests;
+    const unsigned& chunksDone;
+    const hr::RetryBudget& retries;
+    ~TraceGuard() {
+      if (trace == nullptr) return;
+      trace->chunked = true;
+      trace->requests = requests;
+      trace->chunksDone = chunksDone;
+      trace->reconnects = retries.reconnects();
+    }
+  } traceGuard{sink.trace, requests, chunksDone, retries};
   // The chunks sent straight to a redirect target must not carry url's credentials there: they
   // stay url's, as they were on the redirect itself.
   http.setCredentialScope(url);
@@ -65,10 +83,8 @@ int chunkedGet(SecureHttpClient& http, const std::string& url, DownloadSink& sin
   size_t offset = 0;
   bool totalKnown = false;
   size_t total = 0;
-  unsigned requests = 0;
   bool wholeBody = false;
   hr::ChunkSizer sizer(session.ceiling);
-  hr::RetryBudget retries;
   size_t chunkSize = sizer.next(firstLargest);
   size_t smallest = chunkSize;
   size_t largestUsed = chunkSize;
@@ -225,6 +241,7 @@ int chunkedGet(SecureHttpClient& http, const std::string& url, DownloadSink& sin
     }
     target = http.lastUrl();  // follow a redirect once, not once per chunk
     targetRefreshed = false;
+    ++chunksDone;
     retries.onProgress();
     if (hr::transferComplete(offset, totalKnown, total)) break;
   }
@@ -236,10 +253,8 @@ int chunkedGet(SecureHttpClient& http, const std::string& url, DownloadSink& sin
   return 200;
 }
 
-}  // namespace
-
-int downloadToSink(SecureHttpClient& http, const std::string& url, DownloadSink& sink, ChunkSession& session,
-                   LargestFreeBlockFn largestFreeBlock) {
+int runDownload(SecureHttpClient& http, const std::string& url, DownloadSink& sink, ChunkSession& session,
+                LargestFreeBlockFn largestFreeBlock) {
   if (!sink.rewind) return streamGet(http, url, sink);
   if (!C::isHttps(url)) {
     LOG_DBG("HTTP", "download mode: streamed (plain http)");
@@ -259,6 +274,24 @@ int downloadToSink(SecureHttpClient& http, const std::string& url, DownloadSink&
           static_cast<unsigned>(hr::ChunkSizer(session.ceiling).next(largest)), static_cast<unsigned>(largest),
           static_cast<unsigned>(session.ceiling));
   return chunkedGet(http, url, sink, largest, session, largestFreeBlock);
+}
+
+}  // namespace
+
+int downloadToSink(SecureHttpClient& http, const std::string& url, DownloadSink& sink, ChunkSession& session,
+                   LargestFreeBlockFn largestFreeBlock) {
+  const int rc = runDownload(http, url, sink, session, largestFreeBlock);
+  if (DownloadTrace* trace = sink.trace) {
+    trace->rc = rc;
+    trace->status = http.lastStatus();
+    trace->tlsError = http.lastTlsError();
+    trace->outOfMemory = http.lastReadOutOfMemory();
+    trace->hop = http.lastHop();
+    trace->bytes = sink.downloaded;
+    trace->largestAtEnd = largestFreeBlock != nullptr ? largestFreeBlock() : 0;
+    snprintf(trace->host, sizeof(trace->host), "%s", http.lastHost().c_str());
+  }
+  return rc;
 }
 
 }  // namespace crosspoint
