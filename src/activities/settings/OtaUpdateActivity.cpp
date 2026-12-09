@@ -79,8 +79,9 @@ void OtaUpdateActivity::renderOrbit() {
         metrics.verticalSpacing;
     // The bar already prints the percentage; under it, how much of the file has arrived.
     char amount[40];
-    snprintf(amount, sizeof(amount), "%.1f of %.1f MB", updater.getProcessedSize() / 1048576.0,
-             updater.getTotalSize() / 1048576.0);
+    const unsigned done = static_cast<unsigned>(updater.getProcessedSize() / 104858);  // tenths of a MB
+    const unsigned all = static_cast<unsigned>(updater.getTotalSize() / 104858);
+    snprintf(amount, sizeof(amount), "%u.%u of %u.%u MB", done / 10, done % 10, all / 10, all % 10);
     renderer.drawCenteredText(UI_10_FONT_ID, y, amount);
     backLabel = tr(STR_CANCEL);
   } else if (state == NO_UPDATE) {
