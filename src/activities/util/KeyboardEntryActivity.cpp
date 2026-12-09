@@ -1,6 +1,8 @@
 #include "KeyboardEntryActivity.h"
 
+#include <HalDisplay.h>
 #include <I18n.h>
+#include <Logging.h>
 
 #include <algorithm>
 #include <cstring>
@@ -142,10 +144,21 @@ void KeyboardEntryActivity::onEnter() {
   touchRouter.holdMs = TOUCH_LONG_PRESS_MS;
   touchRouter.overrideHoldMs = TOUCH_DEL_LONG_PRESS_MS;
   interactionsReady = false;
+  // Every key press repaints, so the keyboard takes the panel's faster partial update (X4 only;
+  // a no-op elsewhere). It ghosts a little more, which onExit() wipes with a HALF.
+  display.setFastPartialShortcut(true);
   requestUpdate();
 }
 
-void KeyboardEntryActivity::onExit() { Activity::onExit(); }
+void KeyboardEntryActivity::onExit() {
+  // Stock updates again for whatever comes next, and a clean first frame there: the faster
+  // update leaves faint traces of the keys that a stock FAST would only diff over.
+  if (display.fastPartialShortcut()) {
+    display.setFastPartialShortcut(false);
+    renderer.setNextDisplayRefreshMode(HalDisplay::HALF_REFRESH);
+  }
+  Activity::onExit();
+}
 
 const fui::KeyboardLayout& KeyboardEntryActivity::buildLayer(fui::KeyboardLayoutBuffer& buffer) const {
   if (symbols) return fui::buildKeyboardLayout(buffer, layoutId, shifted, true);
@@ -988,7 +1001,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   GUI.drawButtonHints(renderer, hints.front.btn1, hints.front.btn2, hints.front.btn3, hints.front.btn4);
   GUI.drawSideButtonHints(renderer, hints.side.up, hints.side.down);
 
+  // Panel time per key press, to compare the faster update against stock in a serial capture.
+  [[maybe_unused]] const unsigned long refreshStart = millis();
   renderer.displayBuffer();
+  LOG_DBG("KBD", "Keyboard refresh took %lu ms (fast update %s)", millis() - refreshStart,
+          display.fastPartialShortcut() ? "on" : "off");
 }
 
 void KeyboardEntryActivity::onComplete(std::string text) {
