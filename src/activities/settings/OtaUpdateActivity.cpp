@@ -85,8 +85,13 @@ void OtaUpdateActivity::renderOrbit() {
     drawCenteredWrapped(renderer, top, width, text, EpdFontFamily::BOLD);
     backLabel = tr(STR_BACK);
   } else if (state == FAILED) {
-    const int y = drawCenteredWrapped(renderer, top, width, tr(STR_UPDATE_FAILED), EpdFontFamily::BOLD);
-    drawCenteredWrapped(renderer, y + metrics.verticalSpacing, width, orbitFailureText(failureReason, downloadStarted));
+    int y = drawCenteredWrapped(renderer, top, width, tr(STR_UPDATE_FAILED), EpdFontFamily::BOLD);
+    y = drawCenteredWrapped(renderer, y + metrics.verticalSpacing, width,
+                            orbitFailureText(failureReason, downloadStarted));
+    // For whoever helps: the file on the card says where it failed (OtaUpdater::saveFailureLog()).
+    if (failureLogSaved) {
+      renderer.drawCenteredText(SMALL_FONT_ID, y + metrics.verticalSpacing, tr(STR_ORBIT_UPDATE_LOG_SAVED));
+    }
     backLabel = tr(STR_BACK);
   } else if (state == FINISHED) {
     drawCenteredWrapped(renderer, top, width, tr(STR_ORBIT_UPDATE_INSTALLED), EpdFontFamily::BOLD);
@@ -125,6 +130,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   IPAddress serverIp;
   if (!WiFi.hostByName("api.github.com", serverIp)) {
     LOG_ERR("OTA", "DNS lookup failed: no internet");
+    failureLogSaved = updater.saveFailureLog(OtaUpdater::NO_INTERNET_ERROR);
     {
       RenderLock lock(*this);
       failureReason = OtaUpdater::NO_INTERNET_ERROR;
@@ -149,6 +155,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
 #endif
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);
+    failureLogSaved = updater.saveFailureLog(res);
     {
       RenderLock lock(*this);
       failureReason = res;
@@ -395,6 +402,7 @@ void OtaUpdateActivity::startUpdate() {
   const auto beginResult = updater.beginInstallUpdate();
   if (beginResult != OtaUpdater::UPDATE_IN_PROGRESS) {
     LOG_DBG("OTA", "Update begin failed: %d", beginResult);
+    failureLogSaved = updater.saveFailureLog(beginResult);
     {
       RenderLock lock(*this);
       failureReason = beginResult;
@@ -450,6 +458,7 @@ void OtaUpdateActivity::loop() {
     }
 
     LOG_DBG("OTA", "Update failed: %d", res);
+    failureLogSaved = updater.saveFailureLog(res);
     {
       RenderLock lock(*this);
       failureReason = res;

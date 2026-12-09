@@ -29,6 +29,7 @@ class OtaUpdateActivity : public Activity {
   OtaUpdater updater;
   OtaUpdater::OtaUpdaterError failureReason = OtaUpdater::OK;
   bool downloadStarted = false;  // a failure after this is the download's, not the check's
+  bool failureLogSaved = false;  // the failure's details are in /.crosspoint/update-log.txt
 
   void onWifiSelectionComplete(bool success);
   void askToUpdate();

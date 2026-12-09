@@ -1,5 +1,7 @@
 #pragma once
 
+#include <DownloadTrace.h>
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -78,6 +80,9 @@ class OtaUpdater {
   OtaUpdaterError performInstallUpdateStep();
   void cancelUpdate();
   void cleanupUpdate();
+  // Writes what the failed check or install got to (phase, status, TLS error, host, heap) to
+  // /.crosspoint/update-log.txt, replacing the last one (UpdateLog.h). True once it is on the card.
+  bool saveFailureLog(OtaUpdaterError error) const;
 
  private:
   static int forceSetOtaBootPartition();
@@ -91,4 +96,11 @@ class OtaUpdater {
   void* otaWriteHandle = nullptr;
   bool installDone = false;
   OtaUpdaterError installResult = OK;
+  // What the last transfer reported, for saveFailureLog(): the metadata read or the image download.
+  enum class FailureStage : uint8_t { Metadata, Download, AfterDownload };
+  FailureStage lastStage = FailureStage::Metadata;
+  crosspoint::DownloadTrace lastTrace;
+  bool haveTrace = false;
+  uint8_t lastAttempts = 0;
+  const char* lastRelease = "";  // the release tag of the last metadata read (static storage)
 };

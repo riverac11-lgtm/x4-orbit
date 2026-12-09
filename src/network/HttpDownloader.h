@@ -1,4 +1,5 @@
 #pragma once
+#include <DownloadTrace.h>
 #include <HalStorage.h>
 #include <TlsPolicy.h>
 
@@ -45,6 +46,10 @@ class HttpDownloader {
    * explicit "Skip HTTPS validation" choice.
    */
   using TlsPolicy = crosspoint::TlsPolicy;
+
+  // How a transfer ended (status, TLS error, host, bytes, heap), for a failure report. See
+  // lib/SecureNet/include/RangeDownload.h. The verified fetches below fill one when given.
+  using Trace = crosspoint::DownloadTrace;
 
   /**
    * Reusable HTTP+TLS session. Holding one of these across multiple
@@ -133,7 +138,8 @@ class HttpDownloader {
    * to force a downgrade by presenting a bad certificate.
    */
   static bool fetchUrlVerified(const std::string& url, const DataCallback& onData, bool treatAbortAsSuccess = false,
-                               const std::string& username = "", const std::string& password = "");
+                               const std::string& username = "", const std::string& password = "",
+                               Trace* trace = nullptr);
 
   /**
    * fetchUrlVerified() for a long download whose consumer can start over: restart() drops everything
@@ -143,7 +149,7 @@ class HttpDownloader {
    * memory for. Strict: the skip-validation setting does not apply. ABORTED when onData stopped it.
    */
   static DownloadError fetchVerifiedRestartable(const std::string& url, const DataCallback& onData,
-                                                const std::function<bool()>& restart);
+                                                const std::function<bool()>& restart, Trace* trace = nullptr);
 
   /**
    * Download a file to the SD card with optional credentials.
