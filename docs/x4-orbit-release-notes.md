@@ -1,14 +1,22 @@
-# x4-orbit v3.3-beta.2
+# x4-orbit v3.3-beta.3
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-**Test build.** The file is called `x4-orbit-v3.3-beta.2.bin`, and the version shows as **3.3-beta.2** on the boot screen and in Settings.
+**Test build.** The file is called `x4-orbit-v3.3-beta.3.bin`, and the version shows as **3.3-beta.3** on the boot screen and in Settings.
 
 ---
 
-## New in v3.3-beta.2
+## New in v3.3-beta.3
+
+**Check for updates now downloads.** In beta.1 and beta.2 the download stopped at 0%: GitHub's reply to the
+download request now carries one very long header line (over 4 KB) and the reader gave up on it. The reader
+now skips long header lines it doesn't use. If an update ever fails, the reader writes what happened to
+**update-log.txt** in the hidden .crosspoint folder on the SD card, and the failure screen says so.
+Readers on beta.1/beta.2 must install beta.3 by hand once (SD Card Firmware Update).
+
+## In v3.3-beta.2
 
 **Closing a book is quiet now.** When Back (or Go Home) sends your place to BookOrbit, the reader shows one
 screen, **"Syncing, please wait..."**, and then Home. No Wi-Fi page, no switching screens. If no saved Wi-Fi
