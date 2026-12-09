@@ -12,6 +12,39 @@
 
 #include "HalSpiBus.h"
 
+// x4-orbit: a runtime switch for the X4's fast-DU shortcut (HalDisplay::setFastPartialShortcut).
+//
+// The SDK only offers it at compile time (-DFREEINK_X4_FAST_DU_SHORTCUT, the whole device, always).
+// Its driver keeps a const REFERENCE to its Ssd1677Config and reads fastSeqOverride on every
+// refresh, after the one-shot upgrades (first paint after wake, leaving grayscale) have picked the
+// mode -- so a config in RAM that we own can be flipped between two refreshes and the next FAST
+// one honours it. The SDK's own config is a static const (flash), so instead the one call that
+// creates the driver, freeink::ssd1677Driver() from FreeInkDisplay::selectDriver(), is wrapped at
+// link time ([orbit] build_flags: -Wl,--wrap=_ZN7freeink13ssd1677DriverEv): for the X4 it returns
+// an identical driver built on a RAM copy of the same stock config ssd1677ActiveConfig() picks for
+// it; every other board gets the SDK's own. No SDK patch, nothing to push to the pinned submodule.
+// UC8179/UC8279 X4 batches never reach ssd1677Driver(), so they stay stock automatically.
+#if CP_ORBIT_PROFILE && FREEINK_DRIVER_SSD1677 && FREEINK_DEVICE_X4
+#define ORBIT_X4_FAST_SWITCH 1
+#include <driver/Ssd1677Driver.h>
+#ifdef FREEINK_X4_FAST_DU_SHORTCUT
+#error "FREEINK_X4_FAST_DU_SHORTCUT makes the X4 shortcut permanent; x4-orbit switches it at runtime instead"
+#endif
+namespace {
+freeink::Ssd1677Config* x4PanelConfig = nullptr;  // set once the X4 SSD1677 driver exists
+}
+extern "C" freeink::PanelDriver& __real__ZN7freeink13ssd1677DriverEv();
+extern "C" freeink::PanelDriver& __wrap__ZN7freeink13ssd1677DriverEv() {
+  if (BoardConfig::ACTIVE.board != BoardConfig::Board::XteinkX4) return __real__ZN7freeink13ssd1677DriverEv();
+  static freeink::Ssd1677Config cfg = freeink::ssd1677DefaultConfig();
+  static freeink::Ssd1677Driver driver(cfg);
+  x4PanelConfig = &cfg;
+  return driver;
+}
+#else
+#define ORBIT_X4_FAST_SWITCH 0
+#endif
+
 namespace {
 const char* displayControllerName(BoardConfig::DisplayController controller) {
   switch (controller) {
@@ -233,7 +266,9 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
   // Keep the FAST figure: callers weighing an extra intermediate repaint need to know what one
   // costs on the controller actually in front of them. Clamped so a one-off stall (a contended
   // bus, a cold panel) cannot poison the measurement permanently.
-  if (mode == RefreshMode::FAST_REFRESH) {
+  // Not while the keyboard's fast shortcut is on: the figure is persisted and should describe the
+  // stock update every other screen gets.
+  if (mode == RefreshMode::FAST_REFRESH && !fastPartialShortcut()) {
     lastFastRefreshMs = static_cast<uint16_t>(refreshMs > 60000 ? 60000 : refreshMs);
   }
   const char* const modeName =
@@ -286,7 +321,31 @@ void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen
           millis() - refreshStart);
 }
 
+void HalDisplay::setFastPartialShortcut(const bool enabled) {
+#if ORBIT_X4_FAST_SWITCH
+  if (x4PanelConfig == nullptr) return;  // not an SSD1677 X4: stock updates only
+  // One byte, read once at the start of each refresh: a flip can never land inside one.
+  const uint8_t seq = enabled ? 0 : freeink::ssd1677DefaultConfig().fastSeqOverride;
+  if (x4PanelConfig->fastSeqOverride == seq) return;
+  x4PanelConfig->fastSeqOverride = seq;
+  LOG_DBG("DISP", "fast panel update shortcut %s", enabled ? "on" : "off");
+#else
+  (void)enabled;
+#endif
+}
+
+bool HalDisplay::fastPartialShortcut() const {
+#if ORBIT_X4_FAST_SWITCH
+  return x4PanelConfig != nullptr && x4PanelConfig->fastSeqOverride == 0;
+#else
+  return false;
+#endif
+}
+
 void HalDisplay::deepSleep() {
+  // Belt and braces for a screen that left without its onExit: nothing after this runs with the
+  // shortcut on. Waking from deep sleep restarts the chip, which starts it off again anyway.
+  setFastPartialShortcut(false);
   HalSpiBus::Lock spiLock;
   einkDisplay.deepSleep();
 }

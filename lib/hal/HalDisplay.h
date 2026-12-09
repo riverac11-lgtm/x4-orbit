@@ -80,6 +80,14 @@ class HalDisplay {
   // No-op on non-X3 panels. Consumed by the next displayBuffer/refreshDisplay call.
   void requestResync(uint8_t settlePasses = 0);
 
+  // x4-orbit, X4 with the SSD1677 panel only (a no-op everywhere else): while on, FAST refreshes
+  // run the panel's short incremental update instead of the stock X4 partial sequence, which
+  // also reloads the temperature and cycles power every time. About 80 ms faster per refresh,
+  // at the cost of more ghosting, so it is only for screens that repaint on every key press
+  // (the on-screen keyboard). Off at every boot. HALF/FULL refreshes are never affected.
+  void setFastPartialShortcut(bool enabled);
+  bool fastPartialShortcut() const;
+
   // Power management
   void deepSleep();
 
