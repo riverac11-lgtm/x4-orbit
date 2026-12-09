@@ -57,6 +57,8 @@ orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-or
 ## v3.3-beta.2 PUBLISHED 2026-12-09 (quiet "Syncing, please wait..." on book close). Offered to Chris, unanswered:
 ## Home as default row on Book finished (unanswered). TO-DO next beta (agreed 2026-12-09): optional setting
 ## "Send my place when going to sleep" (off by default; same quiet Syncing screen; skip if no known Wi-Fi).
+## IDEA (parked by Chris 2026-12-09, maybe later): charge run fetches books marked "Reading" in BookOrbit
+## that are not on the X4, then (separate step) takes the newer remote position. Pull stays manual for now.
 ## Chris 2026-12-09: KEEP the 3-page minimum. Still only proposed: send
 ## book-states status "reading" on a book's first push (BookOrbit marks Reading only past library threshold,
 ## default 0.25%). Beta.2 test 2026-12-09: push on close works on a new book (first miss = threshold/few pages).
