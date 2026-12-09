@@ -1,14 +1,19 @@
-# x4-orbit v3.3-beta.3
+# x4-orbit v3.3-beta.4
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-**Test build.** The file is called `x4-orbit-v3.3-beta.3.bin`, and the version shows as **3.3-beta.3** on the boot screen and in Settings.
+**Test build.** The file is called `x4-orbit-v3.3-beta.4.bin`, and the version shows as **3.3-beta.4** on the boot screen and in Settings.
 
 ---
 
-## New in v3.3-beta.3
+## New in v3.3-beta.4
+
+Same as beta.3, with only the version number raised, so a reader on beta.3 can test **Check for updates**
+end to end.
+
+## In v3.3-beta.3
 
 **Check for updates now downloads.** In beta.1 and beta.2 the download stopped at 0%: GitHub's reply to the
 download request now carries one very long header line (over 4 KB) and the reader gave up on it. The reader
