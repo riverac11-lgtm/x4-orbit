@@ -124,12 +124,19 @@ class SecureHttpClient {
   bool bodyTruncated() const { return _bodyTruncated; }
   // The current (inside a body sink) or last response: status, Content-Length (-1 when absent),
   // Content-Range, and the URL it came from after redirects. All set before the first body byte.
+  // The status is 0 while a request has no response headers yet (so also after one that got none).
   int lastStatus() const { return _status; }
   long lastContentLength() const { return _contentLength; }
   bool lastHasContentRange() const { return _hasContentRange; }
   const http_range::ContentRange& lastContentRange() const { return _contentRange; }
   const std::string& lastUrl() const { return _lastUrl; }
   bool lastConnectionWasInsecure() const { return _lastInsecure; }
+  // Where the last request ended up, for failure reports: the host of its last hop (no path, so
+  // never a presigned query), and how many redirects led there. open() counts as hop 0 of its URL.
+  const std::string& lastHost() const { return _lastHost; }
+  int lastHop() const { return _lastHop; }
+  // See SecureClient::lastTlsError().
+  int lastTlsError() const { return _secure.lastTlsError(); }
   // True if the last request failed because a TLS record buffer could not be allocated.
   bool lastReadOutOfMemory() const { return _secure.lastReadWasOutOfMemory(); }
   // Heap trough sampled across the last TLS handshake (see SecureClient). Only
@@ -280,6 +287,8 @@ class SecureHttpClient {
   bool _hasContentRange = false;
   http_range::ContentRange _contentRange;
   std::string _lastUrl;
+  std::string _lastHost;
+  int _lastHop = 0;
   bool _lastInsecure = false;
 
   static constexpr size_t MAX_LINE = 4096;

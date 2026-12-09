@@ -74,6 +74,9 @@ class SecureClient : public Client {
   // True if the last read() that failed hard on this connection could not allocate the buffer for
   // a TLS record (wolfSSL MEMORY_E). Cleared by the next connect().
   bool lastReadWasOutOfMemory() const;
+  // The wolfSSL error of the last failed handshake, else of the last hard read failure; 0 for none
+  // (a DNS or TCP failure leaves 0 too). For failure reports.
+  int lastTlsError() const { return _lastConnectErr != 0 ? _lastConnectErr : _lastReadErr; }
 
   // Heap low-water sampled ACROSS the last handshake (free bytes / largest
   // contiguous block). Distinct from ESP.getMinFreeHeap() (all-time since boot):

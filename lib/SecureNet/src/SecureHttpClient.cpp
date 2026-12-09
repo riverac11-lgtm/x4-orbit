@@ -209,6 +209,8 @@ bool SecureHttpClient::ensureConnected(const Url& u, const bool sendsCredentials
 bool SecureHttpClient::open(const std::string& url) {
   Url u;
   if (!parseUrl(url, u)) return false;
+  _lastHost = u.host;
+  _lastHop = 0;
   // Whether the request that follows sends the credentials here is not known yet: assume it does.
   return ensureConnected(u, holdsCredentials());
 }
@@ -275,6 +277,8 @@ int SecureHttpClient::transact(const char* method, const Url& u, const uint8_t* 
                                ResponseMeta& meta) {
   _trace = RequestTrace{};
   _trace.startMs = millis();
+  _status = 0;  // until this request's headers arrive: a failure leaves no earlier status behind
+  _lastHost = u.host;
   for (int attempt = 0; attempt < 2; ++attempt) {
     const bool reusing = connectionMatches(u);
     _trace.reusedConnection = reusing;
@@ -505,6 +509,7 @@ int SecureHttpClient::get(const std::string& url, const BodySink& sink, const Pr
     Url u;
     if (!parseUrl(current, u)) return ERR_BAD_URL;
     credentials = credentials && credentialsFollow(scope, u, hop);
+    _lastHop = hop;
     ResponseMeta meta;
     const int trc = transact("GET", u, nullptr, 0, credentials, meta);
     if (trc < 0) return trc;
@@ -559,6 +564,7 @@ int SecureHttpClient::request(const char* method, const std::string& url, const 
     Url u;
     if (!parseUrl(current, u)) return ERR_BAD_URL;
     credentials = credentials && credentialsFollow(scope, u, hop);
+    _lastHop = hop;
     ResponseMeta meta;
     const bool hasBody = !activeBody.empty();
     const int trc =
