@@ -12,6 +12,9 @@ struct WifiResult {
   bool connected = false;
   std::string ssid;
   std::string ip;
+  // Cancelled by a button during a quiet attempt (WifiSelectionActivity's quietIfNoSavedNetwork),
+  // as opposed to no saved network answering: the caller says nothing to the first.
+  bool stoppedByUser = false;
 };
 
 struct KeyboardResult {

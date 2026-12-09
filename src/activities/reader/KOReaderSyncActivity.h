@@ -11,6 +11,7 @@
 #include "ProgressComparison.h"
 #include "ProgressMapper.h"
 #include "activities/Activity.h"
+#include "util/QuietSyncScreen.h"
 
 // Where the reader was when it handed off to the sync screen, as ActivityManager reads it out of
 // APP_STATE.koReaderSyncSession. One struct rather than nine positional ints.
@@ -80,6 +81,9 @@ class KOReaderSyncActivity final : public Activity {
   // UPLOADING belongs here too: sleeping mid-PUT drops the connection with the write in
   // flight, and the user is not touching buttons while it runs.
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
+  // A quiet sync (closing a book on x4-orbit) shows one screen from the reader's last page to Home;
+  // the indicator would be a second.
+  bool suppressesBusyIndicator() const override { return quietSync(); }
 
  private:
   enum State {
@@ -184,6 +188,19 @@ class KOReaderSyncActivity final : public Activity {
   // Started by the reader itself, not asked for (x4-orbit's push on closing a book): no Wi-Fi
   // list and no failure screen.
   bool quietSync() const;
+  // The one screen a quiet sync wants for its state, and the one on the panel now (drawn once).
+  QuietSyncScreen::Screen quietScreenWanted() const;
+  QuietSyncScreen::Screen quietOnPanel = QuietSyncScreen::Screen::None;
+  void renderQuiet();
+  // A quiet sync that failed: whether Wi-Fi was the reason (else the library), and when its
+  // notice reached the panel (quietFailureShown says the time is set).
+  bool quietNoWifi = false;
+  bool quietFailureShown = false;
+  unsigned long quietFailureShownAt = 0;
+  // Wi-Fi gave up on a quiet sync (no saved network answered): say so, then Home.
+  void failQuietlyForWifi();
+  // Whether the last loop pass saw Back, Confirm or a direction (not Power, which sleeps).
+  bool faceButtonPressed() const;
   // Which side is further, by spine, then the paragraph LUT, then percentage (ProgressComparison).
   ProgressComparison compareLocalToRemote() const;
   // The reader's position as ProgressComparison wants it.
