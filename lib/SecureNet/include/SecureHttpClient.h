@@ -238,7 +238,12 @@ class SecureHttpClient {
   // or a negative SecureHttpError.
   int readBody(const BodySink& sink, const ProgressFn& progress, long contentLength, bool chunked, bool keepAlive);
 
-  bool readLine(std::string& line, uint32_t deadline);
+  // How a readLine() ended. Overlong: the line ended, but only its first MAX_LINE bytes are in `line`
+  // and the rest was read past. Kept apart from Complete so each caller decides whether a cut line
+  // matters: a header the client does not use is skipped, while a cut Location, framing header,
+  // status line or chunk size is refused.
+  enum class LineRead : uint8_t { Complete, Overlong, Failed };
+  LineRead readLine(std::string& line, uint32_t deadline);
 
   // Transport: one of these is active per connection depending on scheme.
   SecureClient _secure;

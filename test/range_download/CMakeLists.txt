@@ -9,6 +9,7 @@ add_executable(RangeDownloadTest
   HttpsSchemeTest.cpp
   TlsHopTest.cpp
   DateHeaderTest.cpp
+  LongHeaderTest.cpp
   ${REPO_ROOT}/lib/SecureNet/src/RangeDownload.cpp
   ${REPO_ROOT}/lib/SecureNet/src/SecureHttpClient.cpp
   ${REPO_ROOT}/lib/SecureNet/src/HttpRange.cpp
