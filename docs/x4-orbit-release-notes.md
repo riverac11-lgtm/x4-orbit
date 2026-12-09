@@ -1,14 +1,21 @@
-# x4-orbit v3.3-beta.5
+# x4-orbit v3.3-beta.6
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-**Test build.** The file is called `x4-orbit-v3.3-beta.5.bin`, and the version shows as **3.3-beta.5** on the boot screen and in Settings.
+**Test build.** The file is called `x4-orbit-v3.3-beta.6.bin`, and the version shows as **3.3-beta.6** on the boot screen and in Settings.
 
 ---
 
-## New in v3.3-beta.5
+## New in v3.3-beta.6
+
+- **Faster typing (test).** While a keyboard is on screen (search, Wi-Fi password, login), the screen uses a
+  quicker update, about 80 ms less per key. Some faint ghosting while typing is expected. When the keyboard
+  closes, the next screen gets one clean refresh (about 1.7 s) and everything else uses the normal update.
+- **Update screen** shows the percentage once, with "2.1 of 6.2 MB" under it.
+
+## In v3.3-beta.5
 
 **Search in a book starts fresh every time.** The search button goes straight to an empty keyboard; the
 results of the last search and the list of recent searches no longer come up first. (Next/Previous match in
