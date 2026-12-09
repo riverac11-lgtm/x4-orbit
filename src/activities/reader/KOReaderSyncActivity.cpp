@@ -739,7 +739,84 @@ void KOReaderSyncActivity::onEnter() {
   // Launch WiFi selection subactivity
   LOG_DBG("KOSync", "Launching WifiSelectionActivity...");
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, true, quietSync()),
-                         [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
+                         [this](const ActivityResult& result) {
+                           // A quiet attempt that found no network is reported; one stopped by a
+                           // button goes Home without a word, as onWifiSelectionComplete does.
+                           const auto* wifi = std::get_if<WifiResult>(&result.data);
+                           if (result.isCancelled && quietSync() && !(wifi && wifi->stoppedByUser)) {
+                             failQuietlyForWifi();
+                             return;
+                           }
+                           onWifiSelectionComplete(!result.isCancelled);
+                         });
+}
+
+void KOReaderSyncActivity::failQuietlyForWifi() {
+  LOG_DBG("KOSync", "Quiet sync: no saved Wi-Fi network could be joined");
+  {
+    RenderLock lock(*this);
+    quietNoWifi = true;
+    state = SYNC_FAILED;
+  }
+  requestUpdate(true);
+}
+
+QuietSyncScreen::Screen KOReaderSyncActivity::quietScreenWanted() const {
+  using QuietSyncScreen::Screen;
+  switch (state) {
+    case WIFI_SELECTION:
+    case CONNECTING:
+    case SYNCING:
+    case UPLOADING:
+      return Screen::Working;
+    case SYNC_FAILED:
+      return quietNoWifi ? Screen::NoWifi : Screen::NoLibrary;
+    // Not reached by a push, or about to leave for Home: nothing of their own to show.
+    case SHOWING_RESULT:
+    case UPLOAD_COMPLETE:
+    case APPLY_COMPLETE:
+    case SYNC_COMPLETE:
+    case NO_REMOTE_PROGRESS:
+    case NO_CREDENTIALS:
+      return Screen::None;
+  }
+  return Screen::None;
+}
+
+// The whole of what a quiet sync shows: "Syncing, please wait..." once, from the reader's last page
+// until Home, and on a failure one notice in its place. Every intermediate state (mapping, Wi-Fi,
+// clock, upload) keeps the screen already there, so nothing flickers. After a reboot (onExit) the
+// panel keeps this frame until Home is drawn: the silent boot does not paint a splash.
+void KOReaderSyncActivity::renderQuiet() {
+  using QuietSyncScreen::Screen;
+  const Screen draw = QuietSyncScreen::toDraw(quietScreenWanted(), quietOnPanel);
+  if (draw == Screen::None) return;
+  quietOnPanel = draw;
+
+  renderer.clearScreen();
+  const int messageY = ReaderUtils::messageY(renderer);
+  if (draw == Screen::Working) {
+    renderer.drawCenteredText(UI_12_FONT_ID, messageY, tr(STR_QUIET_SYNC_WAIT), true, EpdFontFamily::BOLD);
+  } else {
+    const Rect contentRect = UITheme::getContentRect(renderer, true, false);
+    const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+    renderer.drawCenteredText(UI_10_FONT_ID, messageY - lineHeight,
+                              draw == Screen::NoWifi ? tr(STR_QUIET_SYNC_NO_WIFI) : tr(STR_QUIET_SYNC_NO_LIBRARY), true,
+                              EpdFontFamily::BOLD);
+    const auto lines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_QUIET_SYNC_LATER), contentRect.width - 40, 3);
+    int y = messageY + lineHeight;
+    for (const auto& line : lines) {
+      renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str());
+      y += lineHeight;
+    }
+  }
+  renderer.displayBuffer();
+}
+
+bool KOReaderSyncActivity::faceButtonPressed() const {
+  using B = MappedInputManager::Button;
+  return mappedInput.wasPressed(B::Back) || mappedInput.wasPressed(B::Confirm) || mappedInput.wasPressed(B::Left) ||
+         mappedInput.wasPressed(B::Right) || mappedInput.wasPressed(B::Up) || mappedInput.wasPressed(B::Down);
 }
 
 bool KOReaderSyncActivity::quietSync() const {
@@ -879,6 +956,11 @@ void KOReaderSyncActivity::resumeReader(const KOReaderSyncOutcomeState outcome, 
 }
 
 void KOReaderSyncActivity::render(RenderLock&&) {
+  if (quietSync()) {
+    renderQuiet();
+    return;
+  }
+
   // Nothing of our own while asking: the question is the ConfirmationActivity above.
   if (state == NO_REMOTE_PROGRESS) return;
 
@@ -1307,10 +1389,23 @@ void KOReaderSyncActivity::computeRemoteChapter() {
 }
 
 void KOReaderSyncActivity::loop() {
-  // A sync nobody asked for (x4-orbit: closing a book) fails without a screen to dismiss; the
-  // next close, or the charging run, sends the position later.
-  if (quietSync() && (state == NO_CREDENTIALS || state == SYNC_FAILED)) {
+  // A sync nobody asked for (x4-orbit: closing a book) fails with a short notice that leaves by
+  // itself (or on a button) for Home; the next close, or the charging run, sends the position later.
+  if (quietSync() && state == NO_CREDENTIALS) {
     resumeReader(KOReaderSyncOutcomeState::FAILED);
+    return;
+  }
+  if (quietSync() && state == SYNC_FAILED) {
+    if (!quietFailureShown) {
+      // Wait for the notice to reach the panel, so its time counts from when it can be read.
+      requestUpdateAndWait();
+      quietFailureShown = true;
+      quietFailureShownAt = millis();
+      return;
+    }
+    if (QuietSyncScreen::failureNoticeOver(quietFailureShownAt, millis(), faceButtonPressed())) {
+      resumeReader(KOReaderSyncOutcomeState::FAILED);
+    }
     return;
   }
   if (state == NO_CREDENTIALS || state == SYNC_FAILED || state == UPLOAD_COMPLETE || state == APPLY_COMPLETE ||

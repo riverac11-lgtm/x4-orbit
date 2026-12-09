@@ -378,9 +378,33 @@ bool WifiSelectionActivity::giveUpIfQuiet() {
   return true;
 }
 
+// A quiet attempt has no list to fall back to and nothing on screen to explain one: any button
+// stops it, and the caller goes on without Wi-Fi. Power is left to its own handling (sleep).
+bool WifiSelectionActivity::stopIfQuietAndAsked() {
+  if (!quiet) return false;
+  using B = MappedInputManager::Button;
+  if (!mappedInput.wasPressed(B::Back) && !mappedInput.wasPressed(B::Confirm) && !mappedInput.wasPressed(B::Left) &&
+      !mappedInput.wasPressed(B::Right) && !mappedInput.wasPressed(B::Up) && !mappedInput.wasPressed(B::Down)) {
+    return false;
+  }
+  LOG_DBG("WIFI", "Quiet attempt stopped by a button");
+  if (state == WifiSelectionState::SCANNING) {
+    WiFi.scanDelete();
+  } else {
+    abandonConnectAttempt();
+  }
+  ActivityResult result;
+  result.isCancelled = true;
+  WifiResult stopped;
+  stopped.stoppedByUser = true;
+  result.data = std::move(stopped);
+  setResult(std::move(result));
+  finish();
+  return true;
+}
+
 void WifiSelectionActivity::showNetworkListFromAutoConnect() {
   LOG_DBG("WIFI", "User stopped auto-connect, showing network list");
-  quiet = false;  // the user asked for the list
   autoConnecting = false;
   autoCycleAfterScan = false;
   autoCycleCandidates.clear();
@@ -976,6 +1000,7 @@ bool WifiSelectionActivity::askForPasswordIfLikelyWrong() {
 }
 
 void WifiSelectionActivity::loop() {
+  if (stopIfQuietAndAsked()) return;
   // Check scan progress
   if (state == WifiSelectionState::SCANNING) {
     if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
@@ -1142,6 +1167,8 @@ std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
+  // A quiet attempt leaves the caller's screen up: no network list, no "Connecting to ...".
+  if (quiet) return;
   // Don't render while a child has the screen: the keyboard (we're just transitioning back from it),
   // the save-password question or the network-options question.
   if (state == WifiSelectionState::PASSWORD_ENTRY || state == WifiSelectionState::HIDDEN_SSID_ENTRY ||

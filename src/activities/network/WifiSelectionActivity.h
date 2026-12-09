@@ -75,11 +75,12 @@ class WifiSelectionActivity final : public Activity {
   // Whether to attempt auto-connect on entry
   const bool allowAutoConnect;
 
-  // Only the saved networks, and nothing to answer: when none connects, finish as cancelled
-  // instead of showing the list (a sync the reader started by itself). Confirm during the
-  // attempt still opens the list, and then it is an ordinary selection.
-  bool quiet;
+  // Only the saved networks, and nothing on screen: when none connects, finish as cancelled
+  // instead of showing the list (a sync the reader started by itself, whose caller keeps its own
+  // one screen up meanwhile). Any button stops the attempt (WifiResult::stoppedByUser).
+  const bool quiet;
   bool giveUpIfQuiet();
+  bool stopIfQuietAndAsked();
 
   // Whether we are attempting to auto-connect
   bool autoConnecting = false;
@@ -182,4 +183,7 @@ class WifiSelectionActivity final : public Activity {
   // lost if the device sleeps out from under it. Callers reach this screen through
   // startActivityForResult(), so their own override stops applying while it is up.
   bool preventAutoSleep() override { return true; }
+  // A quiet attempt draws nothing, so the busy indicator would be the only thing on the panel
+  // that changes.
+  bool suppressesBusyIndicator() const override { return quiet; }
 };
