@@ -1,14 +1,22 @@
-# x4-orbit v3.3-beta.1
+# x4-orbit v3.3-beta.2
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-**Test build.** The file is called `x4-orbit-v3.3-beta.1.bin`, and the version shows as **3.3-beta.1** on the boot screen and in Settings.
+**Test build.** The file is called `x4-orbit-v3.3-beta.2.bin`, and the version shows as **3.3-beta.2** on the boot screen and in Settings.
 
 ---
 
-## New in v3.3-beta.1 (test build)
+## New in v3.3-beta.2
+
+**Closing a book is quiet now.** When Back (or Go Home) sends your place to BookOrbit, the reader shows one
+screen, **"Syncing, please wait..."**, and then Home. No Wi-Fi page, no switching screens. If no saved Wi-Fi
+can be joined it says **"Couldn't connect to Wi-Fi. Your place will be sent next time you charge."** (or
+"Couldn't reach your library." when Wi-Fi works but the library doesn't) for a few seconds, then Home.
+Pressing a button while it joins Wi-Fi cancels it.
+
+## In v3.3-beta.1 (test build)
 
 ### 1. Check for updates, only when you ask
 **Settings > System > System Update > Check for updates.** The reader looks at this project's releases on
@@ -277,7 +285,7 @@ already on the reader, the existing **Open the next book** row shows instead.)
 
 ---
 
-## Test checklist (v3.3-beta.1)
+## Test checklist (v3.3-beta)
 
 | Try this | You should see |
 | --- | --- |
@@ -285,7 +293,8 @@ already on the reader, the existing **Open the next book** row shows instead.)
 | BookOrbit account > Test connection | "Connected" (or a plain-words error) |
 | Change login, press Back halfway | Nothing changed |
 | Set up from your phone | An address/QR; the phone form saves and the reader says "Login saved" |
-| System > System Update > Check for updates | "You're up to date (version 3.3-beta.1)" until a newer build is published |
+| On beta.1: System > System Update > Check for updates | "Version 3.3-beta.2 is available" -> Install -> restarts on 3.3-beta.2 |
+| Close a book with Back at home / away from Wi-Fi | One "Syncing, please wait..." screen then Home / the "Couldn't connect to Wi-Fi" note then Home |
 | After your own BookOrbit e-reader login is set up, charge once, then open BookOrbit account | "Syncing: On" |
 | Close a book, then look at it in BookOrbit | Its position moved |
 | Read a few pages on the web reader, then Confirm > Sync > Pull on the X4 | Jumps to that place |
