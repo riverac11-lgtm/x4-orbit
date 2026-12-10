@@ -55,7 +55,7 @@ Then: merge --no-ff into orbit-next, combined build+tests, set [orbit] version =
 orbit-next:refs/heads/x4-orbit (push URL https://github.com/riverac11-lgtm/x4-orbit), verify + send bin.
 
 ## 2026-12-09: Chris CONFIRMED Wi-Fi update works (beta.3 -> beta.5 over Check for updates). Beta release = 3.3-beta.5.
-## Unpublished on orbit-next: update screen shows MB instead of a 2nd %. In progress: orbit-kbdfast (fast DU while
+## PUBLISHED 2026-12-09 evening: 3.3-beta.6 (fast DU while keyboard open + MB on update screen). (was: orbit-kbdfast (fast DU while
 ## keyboard open). Do NOT publish until Chris says.
 ## v3.3-beta.3 PUBLISHED 2026-12-09: OTA fix (GitHub 302 has a 4.2 KB CSP header > SecureHttpClient MAX_LINE 4096;
 ## ported upstream LineRead::Overlong skip) + /.crosspoint/update-log.txt. Chris installs by hand; NEXT: publish
