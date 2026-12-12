@@ -1,35 +1,39 @@
-# x4-orbit v3.3-beta.6
+# x4-orbit v3.3
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-**Test build.** The file is called `x4-orbit-v3.3-beta.6.bin`, and the version shows as **3.3-beta.6** on the boot screen and in Settings.
+The file is called `x4-orbit-v3.3.bin`, and the version shows as **3.3** on the boot screen and in Settings.
 
 ---
 
-## New in v3.3-beta.6
+**Coming from v3.2 or earlier:** install this one by hand (File Transfer from your phone, then Settings >
+System > SD Card Firmware Update; see "Updating your reader"). From v3.3 on, updates are **Settings > System >
+System Update > Check for updates**, and nothing installs unless you press Install.
 
-- **Faster typing (test).** While a keyboard is on screen (search, Wi-Fi password, login), the screen uses a
+## What's new since v3.2 (built and tested as 3.3-beta.1 to beta.6)
+
+### Faster typing and a tidier update screen (beta.6)
+
+- **Faster typing.** While a keyboard is on screen (search, Wi-Fi password, login), the screen uses a
   quicker update, about 80 ms less per key. Some faint ghosting while typing is expected. When the keyboard
   closes, the next screen gets one clean refresh (about 1.7 s) and everything else uses the normal update.
 - **Update screen** shows the percentage once, with "2.1 of 6.2 MB" under it.
 
-## In v3.3-beta.5
+### Search starts fresh (beta.5)
 
 **Search in a book starts fresh every time.** The search button goes straight to an empty keyboard; the
 results of the last search and the list of recent searches no longer come up first. (Next/Previous match in
 the reader menu still steps through your latest results.)
 
-## In v3.3-beta.3
+### Updates download reliably (beta.3)
 
-**Check for updates now downloads.** In beta.1 and beta.2 the download stopped at 0%: GitHub's reply to the
-download request now carries one very long header line (over 4 KB) and the reader gave up on it. The reader
-now skips long header lines it doesn't use. If an update ever fails, the reader writes what happened to
+**Check for updates downloads reliably.** GitHub's reply to a download carries one very long header line
+(over 4 KB) that used to stop the download at 0%; the reader now skips long header lines it doesn't use. If an update ever fails, the reader writes what happened to
 **update-log.txt** in the hidden .crosspoint folder on the SD card, and the failure screen says so.
-Readers on beta.1/beta.2 must install beta.3 by hand once (SD Card Firmware Update).
 
-## In v3.3-beta.2
+### Quiet syncing when a book closes (beta.2)
 
 **Closing a book is quiet now.** When Back (or Go Home) sends your place to BookOrbit, the reader shows one
 screen, **"Syncing, please wait..."**, and then Home. No Wi-Fi page, no switching screens. If no saved Wi-Fi
@@ -37,7 +41,7 @@ can be joined it says **"Couldn't connect to Wi-Fi. Your place will be sent next
 "Couldn't reach your library." when Wi-Fi works but the library doesn't) for a few seconds, then Home.
 Pressing a button while it joins Wi-Fi cancels it.
 
-## In v3.3-beta.1 (test build)
+### BookOrbit integration (beta.1)
 
 ### 1. Check for updates, only when you ask
 **Settings > System > System Update > Check for updates.** The reader looks at this project's releases on
@@ -306,7 +310,7 @@ already on the reader, the existing **Open the next book** row shows instead.)
 
 ---
 
-## Test checklist (v3.3-beta)
+## Test checklist (v3.3)
 
 | Try this | You should see |
 | --- | --- |
