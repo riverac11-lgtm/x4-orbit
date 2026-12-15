@@ -1,3 +1,5 @@
+> **Start with docs/orbit-dev/HANDOFF-CURRENT.md** (current summary, 2026-12-15). Everything below is older history.
+
 # x4-orbit handoff — updated 2026-11-15: backlog 1-11 DONE and released as v3.0. Read this INSTEAD of re-exploring.
 
 Repo ~/witchhunt (fork riverac11-lgtm/x4-orbit). Released: `x4-orbit` = 4baf26e = v2.41-orbit.2
