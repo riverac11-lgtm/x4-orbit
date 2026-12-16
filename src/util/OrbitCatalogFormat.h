@@ -99,6 +99,12 @@ int32_t seriesOrderKey(std::string_view index);
 // name and index when the summary carries that; false otherwise.
 bool seriesFromSummary(std::string_view summary, std::string& name, std::string& index);
 
+// A saved download link without BookOrbit's "selection" query parameter. That parameter is stamped
+// for the account that fetched the feed and expires, so a saved link carrying it is refused (403/409)
+// after the reader's login moves to another BookOrbit user or after a while. Without it the server
+// applies the same user's default delivery.
+std::string withoutSelectionParam(const std::string& url);
+
 // The file extension a downloaded book of this format is saved with, and its MIME type.
 const char* extensionFor(std::string_view formatKey);
 const char* mimeFor(std::string_view formatKey);

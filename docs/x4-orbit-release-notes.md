@@ -1,16 +1,24 @@
-# x4-orbit v3.3
+# x4-orbit v3.3.1
 
 Custom firmware for the **Xteink X4 and X3**, built for reading EPUBs and pulling books from a home OPDS library
 (BookOrbit). Based on [Witch(hunt) Reader](https://github.com/jpirnay/witchhunt-reader) 2.41-dev. Personal,
 unofficial build: not supported by the Witch(hunt) or CrossPoint projects. Use at your own risk.
 
-The file is called `x4-orbit-v3.3.bin`, and the version shows as **3.3** on the boot screen and in Settings.
+The file is called `x4-orbit-v3.3.1.bin`, and the version shows as **3.3.1** on the boot screen and in Settings.
 
 ---
 
 **Coming from v3.2 or earlier:** install this one by hand (File Transfer from your phone, then Settings >
 System > SD Card Firmware Update; see "Updating your reader"). From v3.3 on, updates are **Settings > System >
 System Update > Check for updates**, and nothing installs unless you press Install.
+
+## New in v3.3.1
+
+**Downloads from the saved book list work after an account move.** BookOrbit stamps each download link
+with the account that fetched the book list, and the stamp also expires. A reader whose login was moved to
+its own BookOrbit user (or with an old saved list) got "Authentication failed" on Get now / waiting books.
+The reader now leaves that stamp off when it downloads, so the saved list keeps working. Readers on 3.3:
+Settings > System > System Update > Check for updates.
 
 ## What's new since v3.2 (built and tested as 3.3-beta.1 to beta.6)
 

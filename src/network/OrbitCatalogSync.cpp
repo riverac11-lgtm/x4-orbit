@@ -506,8 +506,8 @@ Result OrbitCatalogSync::fetchOne(const std::string& id, char* buf, ChargeSessio
     if (hooks.bytes) hooks.bytes(hooks.ctx, done, total);
     return keepGoing();
   };
-  const auto error = HttpDownloader::downloadToFile(session(), book.url, path, progress, server.username,
-                                                    server.password, tlsPolicy());
+  const auto error = HttpDownloader::downloadToFile(session(), OrbitCatalog::withoutSelectionParam(book.url), path,
+                                                    progress, server.username, server.password, tlsPolicy());
   if (error != HttpDownloader::OK) {
     net.reset();
     return fromDownload(error);

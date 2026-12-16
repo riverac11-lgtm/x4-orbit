@@ -344,3 +344,21 @@ TEST(OpdsOnDevice, AddKeepsTheSetSortedAndUnique) {
   EXPECT_FALSE(OpdsOnDevice::containsHash(set, OpdsOnDevice::nameHash("C - Three.epub")));
   EXPECT_FALSE(OpdsOnDevice::containsHash({}, OpdsOnDevice::nameHash("A - One.epub")));
 }
+
+// Saved BookOrbit download links carry a per-account "selection" stamp; it must be dropped before downloading.
+TEST(OrbitCatalogSelection, DropsOnlyTheSelectionParam) {
+  using OrbitCatalog::withoutSelectionParam;
+  EXPECT_EQ(withoutSelectionParam("https://b.example/api/v1/opds/12/download?fileId=34&selection=abc%2Bdef"),
+            "https://b.example/api/v1/opds/12/download?fileId=34");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?selection=abc&fileId=34&variant=original"),
+            "https://b.example/d?fileId=34&variant=original");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?fileId=34&selection=x&variant=original"),
+            "https://b.example/d?fileId=34&variant=original");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?selection=x"), "https://b.example/d");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?selection=x#frag"), "https://b.example/d#frag");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?fileId=1"), "https://b.example/d?fileId=1");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d"), "https://b.example/d");
+  EXPECT_EQ(withoutSelectionParam("https://b.example/d?selectionx=1&fileId=2"),
+            "https://b.example/d?selectionx=1&fileId=2");
+  EXPECT_EQ(withoutSelectionParam(""), "");
+}

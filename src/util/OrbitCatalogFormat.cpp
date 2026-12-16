@@ -305,4 +305,28 @@ MergeStop::Verdict MergeStop::offer(std::string_view id) {
   return Verdict::New;
 }
 
+std::string withoutSelectionParam(const std::string& url) {
+  const size_t query = url.find('?');
+  if (query == std::string::npos) return url;
+  const size_t fragmentAt = url.find('#', query);
+  const size_t end = fragmentAt == std::string::npos ? url.size() : fragmentAt;
+  std::string kept;
+  size_t start = query + 1;
+  while (start <= end) {
+    size_t amp = url.find('&', start);
+    if (amp == std::string::npos || amp > end) amp = end;
+    const std::string_view param(url.data() + start, amp - start);
+    const bool isSelection = param == "selection" || param.substr(0, 10) == "selection=";
+    if (!param.empty() && !isSelection) {
+      if (!kept.empty()) kept += '&';
+      kept.append(param.data(), param.size());
+    }
+    start = amp + 1;
+  }
+  std::string out = url.substr(0, query);
+  if (!kept.empty()) out += '?' + kept;
+  if (fragmentAt != std::string::npos) out += url.substr(fragmentAt);
+  return out;
+}
+
 }  // namespace OrbitCatalog
