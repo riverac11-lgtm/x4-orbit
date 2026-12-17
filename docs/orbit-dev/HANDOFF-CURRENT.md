@@ -21,7 +21,7 @@ Read this first. Do not re-explore the repo or re-read old history unless a task
   - Plain language, no jargon on screen: never "OPDS", "KOReader" or "API" in the UI.
 
 ## Current state
-- **Stable v3.3** has been published (2026-12-11) and is the same code as `3.3-beta.6`. Flash use is
+- **Stable v3.3.1** published 2026-12-16 (drops BookOrbit "selection" stamp from saved download links; fixes "Authentication failed" after an account move). v3.3 was published (2026-12-11) and is the same code as `3.3-beta.6`. Flash use is
   94.8% (6.23 MB of a 6.55 MB partition); stay at or below about 96.5%.
 - **Readers already given out** are on v3.2, which has no Wi-Fi update. They need **one manual install** of
   v3.3: File Transfer from a phone, then Settings > System > SD Card Firmware Update. Guide:
